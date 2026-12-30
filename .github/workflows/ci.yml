@@ -1,0 +1,45 @@
+name: AoA RTS v2 M0 Determinism CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  build-and-test:
+    name: ${{ matrix.os }} (${{ matrix.config }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        config: [Debug, Release]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.config }}
+
+      - name: Build
+        run: cmake --build build --config ${{ matrix.config }} --parallel 4
+
+      - name: Run CTest
+        run: ctest --test-dir build -C ${{ matrix.config }} --output-on-failure
+
+      - name: Verify bit-exact XXH64 determinism
+        shell: bash
+        run: |
+          if [ -x "./build/core/${{ matrix.config }}/aoa_determinism_check.exe" ]; then
+            DET_BIN="./build/core/${{ matrix.config }}/aoa_determinism_check.exe"
+          elif [ -x "./build/core/${{ matrix.config }}/aoa_determinism_check" ]; then
+            DET_BIN="./build/core/${{ matrix.config }}/aoa_determinism_check"
+          elif [ -x "./build/core/aoa_determinism_check.exe" ]; then
+            DET_BIN="./build/core/aoa_determinism_check.exe"
+          else
+            DET_BIN="./build/core/aoa_determinism_check"
+          fi
+          echo "Running $DET_BIN"
+          "$DET_BIN" --expected 84518e407245b55a

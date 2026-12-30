@@ -2,7 +2,7 @@
 
 **AI-First open-source deterministic RTS** — built with a cross-platform C++17 fixed-point simulation core, Godot 4 3D client, and non-cheating neural-network AI running via ONNX Runtime.
 
-> **Project Status:** Pre-M0 Contract Freeze Review (`DRAFT`). See [`docs/ARCHITECTURE_V2.md`](docs/ARCHITECTURE_V2.md) for the locked architecture and [`docs/CAPI_V1_SPEC.md`](docs/CAPI_V1_SPEC.md) for the field-by-field `core/capi/aoa_capi_v1.h` specification awaiting freeze sign-off.
+> **Project Status:** **M0 — C API v1.0 FROZEN**. See [`docs/ARCHITECTURE_V2.md`](docs/ARCHITECTURE_V2.md) for the locked architecture, [`docs/CAPI_V1_SPEC.md`](docs/CAPI_V1_SPEC.md) for the frozen field-by-field specification, [`core/capi/aoa_capi_v1.h`](core/capi/aoa_capi_v1.h) for the C99 ABI header, and [`docs/ASSET_CONTRACT.md`](docs/ASSET_CONTRACT.md) for the `glTF 2.0` hot-swap asset pack contract.
 
 ## Core Pillars
 

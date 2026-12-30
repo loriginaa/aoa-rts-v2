@@ -1,0 +1,15 @@
+# Build outputs
+build/
+build-*/
+cmake-build-*/
+out/
+
+# OS & editor metadata
+.DS_Store
+*.user
+*.suo
+*.swp
+
+# Python / training environments
+__pycache__/
+.venv/

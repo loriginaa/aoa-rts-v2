@@ -1,6 +1,6 @@
 # `aoa_capi_v1.h` 逐字段评审草案（`docs/CAPI_V1_SPEC.md`）
 
-> **Status: DRAFT — Pending Freeze Review before M0 C++ Implementation**  
+> **Status: FROZEN v1.0 — Locked for M0–M6+**  
 > **日期**：2026-12-31（已合入全量 AoE4 机制、五档地图尺寸、20M–25M 显存账与 4 处草案勘误）  
 > **对应架构基准**：[`docs/ARCHITECTURE_V2.md`](ARCHITECTURE_V2.md)  
 > **设计原则**：零动态形状、零变长循环、零作弊泄露、三端 ABI 对齐（C99 导出）、联机推迟但内核确定性常驻、v1.1 非对称文明与大模型扩容零改 ONNX 契约。
@@ -308,7 +308,7 @@
 
 ---
 
-## 9. C99 头文件接口预览（`core/capi/aoa_capi_v1.h` 草案）
+## 9. C99 头文件接口（`core/capi/aoa_capi_v1.h` — FROZEN v1.0）
 
 ```c
 #ifndef AOA_CAPI_V1_H
@@ -573,12 +573,12 @@ int aoa_is_ai_decision_tick(uint32_t tick, uint8_t player_slot);
 
 ---
 
-## 10. 冻结前请逐项确认（Checklist）
+## 10. 已冻结确认项（FROZEN v1.0 Sign-Off Checklist）
 
-1. **五档地图尺寸**：`104×104`（1v1 默认）/ `128×128` / `160×160` / `192×192` / `256×256`（Gigantic 上限）是否确认？
-2. **Actor `48` 通道 + 局部补丁 `12×6×6`**：含隐身森林、深/浅鱼与鹿尸、影响力光环、沸油/招降 AoE 威胁是否完整？
-3. **静态 `448 × 44` 实体槽**：新增冲锋/架枪眩晕、攻城架设/打包、阵型、火焰护甲及隐身/扛鹿标志是否满意？
-4. **`24` 动词 + 人类指令与录像接口**：市场买卖、木/石墙区分、4 阵型、持圣物招降、攻城架设、通用主动技以及 `aoa_submit_human_command` / `.aoarep` API 是否齐全？
-5. **模型规模与错峰**：`20M–25M` Actor（`~35M` 总训练，`4060` 默认 `32×128` / `L4` `64×128`）+ `tick % 8 == player_slot` + `K = 4 ticks (250ms)` 是否锁定？
+1. [x] **五档地图尺寸**：`104×104`（1v1 默认）/ `128×128` / `160×160` / `192×192` / `256×256`（Gigantic 上限）已确认锁定。
+2. [x] **Actor `48` 通道 + 局部补丁 `12×6×6`**：含隐身森林、深/浅鱼与鹿尸、影响力光环、沸油/招降 AoE 威胁已确认完整。
+3. [x] **静态 `448 × 44` 实体槽**：新增冲锋/架枪眩晕、攻城架设/打包、阵型、火焰护甲及隐身/扛鹿标志已确认锁定。
+4. [x] **`24` 动词 + 人类指令与录像接口**：市场买卖、木/石墙区分、4 阵型、持圣物招降、攻城架设、通用主动技以及 `aoa_submit_human_command` / `.aoarep` API 已确认齐全。
+5. [x] **模型规模与错峰**：`20M–25M` Actor（`~35M` 总训练，`4060` 默认 `32×128` / `L4` `64×128`）+ `tick % 8 == player_slot` + `K = 4 ticks (250ms)` 已确认锁定。
 
-> 确认无误后，本文件将标记为 **FROZEN v1.0**，同时落盘 `core/capi/aoa_capi_v1.h` 并立即启动 **M0（跨平台 CMake + `Fixed32` 单测 + Windows/macOS/Linux 三端 `XXH64` CI）**。
+> 本规范已正式冻结为 **FROZEN v1.0** 并落地于 [`core/capi/aoa_capi_v1.h`](../core/capi/aoa_capi_v1.h)，供 **M0–M6+** 全阶段（跨平台 CMake + `Fixed32`/`XXH64` 确定性核、Godot 4 客户端、ONNX 推理与训练管线）直接遵循，不再变更破坏性 ABI 契约。
