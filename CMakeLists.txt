@@ -11,6 +11,23 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 include(CTest)
 
+option(AOA_ENABLE_SANITIZERS "Enable ASan + UBSan on GCC/Clang" OFF)
+
+add_library(aoa_sanitizers INTERFACE)
+if(AOA_ENABLE_SANITIZERS AND NOT MSVC)
+    target_compile_options(aoa_sanitizers INTERFACE
+        -fsanitize=address,undefined
+        -fno-omit-frame-pointer
+    )
+    if(NOT CMAKE_CONFIGURATION_TYPES AND (NOT CMAKE_BUILD_TYPE OR CMAKE_BUILD_TYPE STREQUAL "Debug"))
+        target_compile_options(aoa_sanitizers INTERFACE -O1)
+    endif()
+    target_link_options(aoa_sanitizers INTERFACE
+        -fsanitize=address,undefined
+        -fno-omit-frame-pointer
+    )
+endif()
+
 add_library(aoa_warnings INTERFACE)
 if(MSVC)
     target_compile_options(aoa_warnings INTERFACE

@@ -1,0 +1,469 @@
+{
+  "civ_id": "standard_universal_v1",
+  "start_food": 200,
+  "start_wood": 150,
+  "start_gold": 100,
+  "start_stone": 0,
+  "sacred_victory_ticks": 9600,
+  "wonder_victory_ticks": 14400,
+  "pop_hard_cap": 200,
+  "civ_trait_fx": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 1.0, 0.0],
+  "units": [
+    {
+      "slot": 0, "id": "unit.villager", "entity_class": 0, "min_age": 0, "trained_at_build_slot": 0, "pop_cost": 1,
+      "cost": [50, 0, 0, 0], "train_ticks": 320, "max_hp": 50, "attack_damage": 6, "bonus_damage": 0,
+      "counter_mask": [], "melee_armor": 0, "ranged_armor": 0, "fire_armor": 0, "attack_cd_ticks": 24,
+      "move_speed": 1.125, "attack_range": 0.85, "min_range": 0.0, "splash_radius": 0.0, "collision_radius": 0.35,
+      "los_radius": 6, "garrison_cap": 0, "turn_rate_brad": 0, "pack_ticks": 0, "charge_bonus_damage": 0,
+      "attr_flags": [], "req_tech_slot": 255, "is_heavy": false, "is_ranged": false, "is_cavalry": false, "is_siege": false
+    },
+    {
+      "slot": 1, "id": "unit.scout", "entity_class": 1, "min_age": 0, "trained_at_build_slot": 0, "pop_cost": 1,
+      "cost": [60, 0, 0, 0], "train_ticks": 360, "max_hp": 85, "attack_damage": 4, "bonus_damage": 0,
+      "counter_mask": [], "melee_armor": 0, "ranged_armor": 0, "fire_armor": 0, "attack_cd_ticks": 24,
+      "move_speed": 1.625, "attack_range": 0.85, "min_range": 0.0, "splash_radius": 0.0, "collision_radius": 0.45,
+      "los_radius": 9, "garrison_cap": 0, "turn_rate_brad": 0, "pack_ticks": 0, "charge_bonus_damage": 0,
+      "attr_flags": ["ATTR_PRO_SCOUTS", "ATTR_STEALTH_CAPABLE"], "req_tech_slot": 255, "is_heavy": false, "is_ranged": false, "is_cavalry": true, "is_siege": false
+    },
+    {
+      "slot": 2, "id": "unit.spearman", "entity_class": 2, "min_age": 0, "trained_at_build_slot": 6, "pop_cost": 1,
+      "cost": [60, 20, 0, 0], "train_ticks": 240, "max_hp": 90, "attack_damage": 7, "bonus_damage": 15,
+      "counter_mask": ["COUNTER_ANTI_CAV"], "melee_armor": 0, "ranged_armor": 0, "fire_armor": 0, "attack_cd_ticks": 24,
+      "move_speed": 1.25, "attack_range": 1.0, "min_range": 0.0, "splash_radius": 0.0, "collision_radius": 0.35,
+      "los_radius": 6, "garrison_cap": 0, "turn_rate_brad": 0, "pack_ticks": 0, "charge_bonus_damage": 0,
+      "attr_flags": ["ATTR_BRACING", "ATTR_FIELD_BUILD_SIEGE", "ATTR_WALL_BOARDABLE"], "req_tech_slot": 255, "is_heavy": false, "is_ranged": false, "is_cavalry": false, "is_siege": false
+    },
+    {
+      "slot": 3, "id": "unit.man_at_arms", "entity_class": 3, "min_age": 2, "trained_at_build_slot": 6, "pop_cost": 1,
+      "cost": [100, 0, 20, 0], "train_ticks": 360, "max_hp": 155, "attack_damage": 12, "bonus_damage": 0,
+      "counter_mask": [], "melee_armor": 4, "ranged_armor": 4, "fire_armor": 0, "attack_cd_ticks": 22,
+      "move_speed": 1.125, "attack_range": 0.85, "min_range": 0.0, "splash_radius": 0.0, "collision_radius": 0.35,
+      "los_radius": 6, "garrison_cap": 0, "turn_rate_brad": 0, "pack_ticks": 0, "charge_bonus_damage": 0,
+      "attr_flags": ["ATTR_FIELD_BUILD_SIEGE", "ATTR_WALL_BOARDABLE"], "req_tech_slot": 255, "is_heavy": true, "is_ranged": false, "is_cavalry": false, "is_siege": false
+    },
+    {
+      "slot": 4, "id": "unit.archer", "entity_class": 4, "min_age": 1, "trained_at_build_slot": 7, "pop_cost": 1,
+      "cost": [30, 50, 0, 0], "train_ticks": 240, "max_hp": 70, "attack_damage": 5, "bonus_damage": 5,
+      "counter_mask": [], "melee_armor": 0, "ranged_armor": 0, "fire_armor": 0, "attack_cd_ticks": 24,
+      "move_speed": 1.25, "attack_range": 5.0, "min_range": 0.0, "splash_radius": 0.0, "collision_radius": 0.35,
+      "los_radius": 7, "garrison_cap": 0, "turn_rate_brad": 0, "pack_ticks": 0, "charge_bonus_damage": 0,
+      "attr_flags": ["ATTR_WALL_BOARDABLE"], "req_tech_slot": 255, "is_heavy": false, "is_ranged": true, "is_cavalry": false, "is_siege": false
+    },
+    {
+      "slot": 5, "id": "unit.crossbowman", "entity_class": 5, "min_age": 2, "trained_at_build_slot": 7, "pop_cost": 1,
+      "cost": [80, 0, 40, 0], "train_ticks": 360, "max_hp": 80, "attack_damage": 12, "bonus_damage": 9,
+      "counter_mask": ["COUNTER_ANTI_ARMOR"], "melee_armor": 0, "ranged_armor": 0, "fire_armor": 0, "attack_cd_ticks": 30,
+      "move_speed": 1.125, "attack_range": 5.0, "min_range": 0.0, "splash_radius": 0.0, "collision_radius": 0.35,
+      "los_radius": 7, "garrison_cap": 0, "turn_rate_brad": 0, "pack_ticks": 0, "charge_bonus_damage": 0,
+      "attr_flags": ["ATTR_WALL_BOARDABLE"], "req_tech_slot": 255, "is_heavy": false, "is_ranged": true, "is_cavalry": false, "is_siege": false
+    },
+    {
+      "slot": 6, "id": "unit.handcannoneer", "entity_class": 6, "min_age": 3, "trained_at_build_slot": 7, "pop_cost": 1,
+      "cost": [120, 0, 120, 0], "train_ticks": 560, "max_hp": 130, "attack_damage": 35, "bonus_damage": 0,
+      "counter_mask": [], "melee_armor": 0, "ranged_armor": 0, "fire_armor": 0, "attack_cd_ticks": 32,
+      "move_speed": 1.125, "attack_range": 4.0, "min_range": 0.0, "splash_radius": 0.0, "collision_radius": 0.35,
+      "los_radius": 7, "garrison_cap": 0, "turn_rate_brad": 0, "pack_ticks": 0, "charge_bonus_damage": 0,
+      "attr_flags": ["ATTR_WALL_BOARDABLE"], "req_tech_slot": 255, "is_heavy": false, "is_ranged": true, "is_cavalry": false, "is_siege": false
+    },
+    {
+      "slot": 7, "id": "unit.horseman", "entity_class": 7, "min_age": 1, "trained_at_build_slot": 8, "pop_cost": 1,
+      "cost": [100, 20, 0, 0], "train_ticks": 360, "max_hp": 125, "attack_damage": 9, "bonus_damage": 9,
+      "counter_mask": [], "melee_armor": 0, "ranged_armor": 2, "fire_armor": 0, "attack_cd_ticks": 24,
+      "move_speed": 1.875, "attack_range": 0.90, "min_range": 0.0, "splash_radius": 0.0, "collision_radius": 0.45,
+      "los_radius": 7, "garrison_cap": 0, "turn_rate_brad": 0, "pack_ticks": 0, "charge_bonus_damage": 6,
+      "attr_flags": ["ATTR_CHARGE"], "req_tech_slot": 255, "is_heavy": false, "is_ranged": false, "is_cavalry": true, "is_siege": false
+    },
+    {
+      "slot": 8, "id": "unit.knight", "entity_class": 8, "min_age": 2, "trained_at_build_slot": 8, "pop_cost": 1,
+      "cost": [140, 0, 100, 0], "train_ticks": 560, "max_hp": 230, "attack_damage": 20, "bonus_damage": 0,
+      "counter_mask": [], "melee_armor": 4, "ranged_armor": 4, "fire_armor": 0, "attack_cd_ticks": 24,
+      "move_speed": 1.625, "attack_range": 0.90, "min_range": 0.0, "splash_radius": 0.0, "collision_radius": 0.45,
+      "los_radius": 7, "garrison_cap": 0, "turn_rate_brad": 0, "pack_ticks": 0, "charge_bonus_damage": 12,
+      "attr_flags": ["ATTR_CHARGE"], "req_tech_slot": 255, "is_heavy": true, "is_ranged": false, "is_cavalry": true, "is_siege": false
+    },
+    {
+      "slot": 9, "id": "unit.monk", "entity_class": 9, "min_age": 2, "trained_at_build_slot": 12, "pop_cost": 1,
+      "cost": [0, 0, 150, 0], "train_ticks": 480, "max_hp": 90, "attack_damage": 0, "bonus_damage": 0,
+      "counter_mask": [], "melee_armor": 0, "ranged_armor": 0, "fire_armor": 0, "attack_cd_ticks": 24,
+      "move_speed": 1.125, "attack_range": 5.0, "min_range": 0.0, "splash_radius": 0.0, "collision_radius": 0.35,
+      "los_radius": 7, "garrison_cap": 0, "turn_rate_brad": 0, "pack_ticks": 0, "charge_bonus_damage": 0,
+      "attr_flags": ["ATTR_CONVERT_WOLOLO", "ATTR_HEAL"], "req_tech_slot": 255, "is_heavy": false, "is_ranged": false, "is_cavalry": false, "is_siege": false
+    },
+    {
+      "slot": 10, "id": "unit.battering_ram", "entity_class": 10, "min_age": 1, "trained_at_build_slot": 9, "pop_cost": 3,
+      "cost": [0, 250, 0, 0], "train_ticks": 640, "max_hp": 420, "attack_damage": 200, "bonus_damage": 150,
+      "counter_mask": ["COUNTER_ANTI_BUILDING"], "melee_armor": 0, "ranged_armor": 45, "fire_armor": 0, "attack_cd_ticks": 80,
+      "move_speed": 0.75, "attack_range": 1.25, "min_range": 0.0, "splash_radius": 0.0, "collision_radius": 0.65,
+      "los_radius": 5, "garrison_cap": 16, "turn_rate_brad": 0, "pack_ticks": 0, "charge_bonus_damage": 0,
+      "attr_flags": ["ATTR_GARRISONABLE", "ATTR_FIRE_ARMOR"], "req_tech_slot": 12, "is_heavy": false, "is_ranged": false, "is_cavalry": false, "is_siege": true
+    },
+    {
+      "slot": 11, "id": "unit.siege_tower", "entity_class": 10, "min_age": 1, "trained_at_build_slot": 9, "pop_cost": 1,
+      "cost": [0, 100, 0, 0], "train_ticks": 320, "max_hp": 320, "attack_damage": 0, "bonus_damage": 0,
+      "counter_mask": [], "melee_armor": 0, "ranged_armor": 45, "fire_armor": 0, "attack_cd_ticks": 32,
+      "move_speed": 0.875, "attack_range": 1.25, "min_range": 0.0, "splash_radius": 0.0, "collision_radius": 0.65,
+      "los_radius": 6, "garrison_cap": 8, "turn_rate_brad": 0, "pack_ticks": 0, "charge_bonus_damage": 0,
+      "attr_flags": ["ATTR_SIEGE_TOWER", "ATTR_GARRISONABLE", "ATTR_FIRE_ARMOR"], "req_tech_slot": 12, "is_heavy": false, "is_ranged": false, "is_cavalry": false, "is_siege": true
+    },
+    {
+      "slot": 12, "id": "unit.mangonel", "entity_class": 11, "min_age": 2, "trained_at_build_slot": 9, "pop_cost": 3,
+      "cost": [0, 400, 200, 0], "train_ticks": 640, "max_hp": 240, "attack_damage": 36, "bonus_damage": 0,
+      "counter_mask": [], "melee_armor": 0, "ranged_armor": 10, "fire_armor": 0, "attack_cd_ticks": 80,
+      "move_speed": 0.75, "attack_range": 8.0, "min_range": 2.0, "splash_radius": 1.5, "collision_radius": 0.65,
+      "los_radius": 9, "garrison_cap": 0, "turn_rate_brad": 0, "pack_ticks": 32, "charge_bonus_damage": 0,
+      "attr_flags": ["ATTR_PACK_UNPACK", "ATTR_FIRE_ARMOR"], "req_tech_slot": 255, "is_heavy": false, "is_ranged": true, "is_cavalry": false, "is_siege": true
+    },
+    {
+      "slot": 13, "id": "unit.springald", "entity_class": 11, "min_age": 2, "trained_at_build_slot": 9, "pop_cost": 3,
+      "cost": [0, 250, 250, 0], "train_ticks": 560, "max_hp": 200, "attack_damage": 30, "bonus_damage": 40,
+      "counter_mask": ["COUNTER_ANTI_ARMOR"], "melee_armor": 0, "ranged_armor": 10, "fire_armor": 0, "attack_cd_ticks": 48,
+      "move_speed": 0.875, "attack_range": 12.0, "min_range": 0.0, "splash_radius": 0.0, "collision_radius": 0.65,
+      "los_radius": 12, "garrison_cap": 0, "turn_rate_brad": 0, "pack_ticks": 24, "charge_bonus_damage": 0,
+      "attr_flags": ["ATTR_PACK_UNPACK", "ATTR_FIRE_ARMOR"], "req_tech_slot": 255, "is_heavy": false, "is_ranged": true, "is_cavalry": false, "is_siege": true
+    },
+    {
+      "slot": 14, "id": "unit.trebuchet", "entity_class": 11, "min_age": 2, "trained_at_build_slot": 9, "pop_cost": 3,
+      "cost": [0, 400, 350, 0], "train_ticks": 640, "max_hp": 210, "attack_damage": 50, "bonus_damage": 150,
+      "counter_mask": ["COUNTER_ANTI_BUILDING"], "melee_armor": 0, "ranged_armor": 10, "fire_armor": 0, "attack_cd_ticks": 128,
+      "move_speed": 0.625, "attack_range": 16.0, "min_range": 4.0, "splash_radius": 0.75, "collision_radius": 0.65,
+      "los_radius": 14, "garrison_cap": 0, "turn_rate_brad": 0, "pack_ticks": 48, "charge_bonus_damage": 0,
+      "attr_flags": ["ATTR_PACK_UNPACK", "ATTR_FIRE_ARMOR"], "req_tech_slot": 255, "is_heavy": false, "is_ranged": true, "is_cavalry": false, "is_siege": true
+    },
+    {
+      "slot": 15, "id": "unit.bombard", "entity_class": 11, "min_age": 3, "trained_at_build_slot": 9, "pop_cost": 3,
+      "cost": [0, 400, 600, 0], "train_ticks": 720, "max_hp": 360, "attack_damage": 85, "bonus_damage": 120,
+      "counter_mask": ["COUNTER_ANTI_BUILDING"], "melee_armor": 0, "ranged_armor": 12, "fire_armor": 0, "attack_cd_ticks": 96,
+      "move_speed": 0.625, "attack_range": 10.0, "min_range": 0.0, "splash_radius": 0.0, "collision_radius": 0.65,
+      "los_radius": 11, "garrison_cap": 0, "turn_rate_brad": 0, "pack_ticks": 32, "charge_bonus_damage": 0,
+      "attr_flags": ["ATTR_PACK_UNPACK", "ATTR_FIRE_ARMOR"], "req_tech_slot": 255, "is_heavy": false, "is_ranged": true, "is_cavalry": false, "is_siege": true
+    },
+    {
+      "slot": 16, "id": "unit.trader", "entity_class": 12, "min_age": 1, "trained_at_build_slot": 11, "pop_cost": 1,
+      "cost": [0, 60, 60, 0], "train_ticks": 400, "max_hp": 90, "attack_damage": 0, "bonus_damage": 0,
+      "counter_mask": [], "melee_armor": 0, "ranged_armor": 0, "fire_armor": 0, "attack_cd_ticks": 24,
+      "move_speed": 1.5, "attack_range": 0.0, "min_range": 0.0, "splash_radius": 0.0, "collision_radius": 0.45,
+      "los_radius": 6, "garrison_cap": 0, "turn_rate_brad": 0, "pack_ticks": 0, "charge_bonus_damage": 0,
+      "attr_flags": [], "req_tech_slot": 255, "is_heavy": false, "is_ranged": false, "is_cavalry": false, "is_siege": false
+    },
+    {
+      "slot": 17, "id": "naval.fishing_boat", "entity_class": 13, "min_age": 0, "trained_at_build_slot": 14, "pop_cost": 1,
+      "cost": [0, 75, 0, 0], "train_ticks": 400, "max_hp": 120, "attack_damage": 0, "bonus_damage": 0,
+      "counter_mask": [], "melee_armor": 0, "ranged_armor": 2, "fire_armor": 0, "attack_cd_ticks": 24,
+      "move_speed": 1.375, "attack_range": 0.0, "min_range": 0.0, "splash_radius": 0.0, "collision_radius": 0.65,
+      "los_radius": 7, "garrison_cap": 0, "turn_rate_brad": 2048, "pack_ticks": 0, "charge_bonus_damage": 0,
+      "attr_flags": ["ATTR_NAVAL", "ATTR_FIRE_ARMOR"], "req_tech_slot": 255, "is_heavy": false, "is_ranged": false, "is_cavalry": false, "is_siege": false
+    },
+    {
+      "slot": 18, "id": "naval.trade_ship", "entity_class": 13, "min_age": 1, "trained_at_build_slot": 14, "pop_cost": 2,
+      "cost": [0, 100, 100, 0], "train_ticks": 480, "max_hp": 180, "attack_damage": 0, "bonus_damage": 0,
+      "counter_mask": [], "melee_armor": 0, "ranged_armor": 4, "fire_armor": 0, "attack_cd_ticks": 24,
+      "move_speed": 1.5, "attack_range": 0.0, "min_range": 0.0, "splash_radius": 0.0, "collision_radius": 0.65,
+      "los_radius": 7, "garrison_cap": 0, "turn_rate_brad": 1024, "pack_ticks": 0, "charge_bonus_damage": 0,
+      "attr_flags": ["ATTR_NAVAL", "ATTR_FIRE_ARMOR"], "req_tech_slot": 255, "is_heavy": false, "is_ranged": false, "is_cavalry": false, "is_siege": false
+    },
+    {
+      "slot": 19, "id": "naval.transport_ship", "entity_class": 14, "min_age": 0, "trained_at_build_slot": 14, "pop_cost": 1,
+      "cost": [0, 100, 0, 0], "train_ticks": 320, "max_hp": 250, "attack_damage": 0, "bonus_damage": 0,
+      "counter_mask": [], "melee_armor": 0, "ranged_armor": 4, "fire_armor": 0, "attack_cd_ticks": 24,
+      "move_speed": 1.5, "attack_range": 5.0, "min_range": 0.0, "splash_radius": 0.0, "collision_radius": 0.65,
+      "los_radius": 7, "garrison_cap": 16, "turn_rate_brad": 1024, "pack_ticks": 0, "charge_bonus_damage": 0,
+      "attr_flags": ["ATTR_NAVAL", "ATTR_GARRISONABLE", "ATTR_MAN_THE_SAILS", "ATTR_FIRE_ARMOR"], "req_tech_slot": 255, "is_heavy": false, "is_ranged": false, "is_cavalry": false, "is_siege": false
+    },
+    {
+      "slot": 20, "id": "naval.arrow_ship", "entity_class": 15, "min_age": 1, "trained_at_build_slot": 14, "pop_cost": 3,
+      "cost": [0, 120, 60, 0], "train_ticks": 480, "max_hp": 280, "attack_damage": 14, "bonus_damage": 12,
+      "counter_mask": ["COUNTER_ANTI_SHIP"], "melee_armor": 0, "ranged_armor": 5, "fire_armor": 2, "attack_cd_ticks": 32,
+      "move_speed": 1.625, "attack_range": 6.0, "min_range": 0.0, "splash_radius": 0.0, "collision_radius": 0.65,
+      "los_radius": 8, "garrison_cap": 0, "turn_rate_brad": 2048, "pack_ticks": 0, "charge_bonus_damage": 0,
+      "attr_flags": ["ATTR_NAVAL", "ATTR_FIRE_ARMOR"], "req_tech_slot": 255, "is_heavy": false, "is_ranged": true, "is_cavalry": false, "is_siege": false
+    },
+    {
+      "slot": 21, "id": "naval.demolition_ship", "entity_class": 15, "min_age": 2, "trained_at_build_slot": 14, "pop_cost": 2,
+      "cost": [0, 80, 80, 0], "train_ticks": 400, "max_hp": 170, "attack_damage": 120, "bonus_damage": 100,
+      "counter_mask": ["COUNTER_ANTI_SHIP", "COUNTER_ANTI_BUILDING"], "melee_armor": 0, "ranged_armor": 2, "fire_armor": 0, "attack_cd_ticks": 16,
+      "move_speed": 1.875, "attack_range": 1.25, "min_range": 0.0, "splash_radius": 2.5, "collision_radius": 0.65,
+      "los_radius": 7, "garrison_cap": 0, "turn_rate_brad": 2048, "pack_ticks": 0, "charge_bonus_damage": 0,
+      "attr_flags": ["ATTR_NAVAL", "ATTR_DEMOLITION_BLAST", "ATTR_FIRE_ARMOR"], "req_tech_slot": 255, "is_heavy": false, "is_ranged": false, "is_cavalry": false, "is_siege": false
+    },
+    {
+      "slot": 22, "id": "naval.war_galley", "entity_class": 15, "min_age": 2, "trained_at_build_slot": 14, "pop_cost": 4,
+      "cost": [0, 200, 200, 0], "train_ticks": 640, "max_hp": 480, "attack_damage": 30, "bonus_damage": 25,
+      "counter_mask": ["COUNTER_ANTI_SHIP"], "melee_armor": 0, "ranged_armor": 8, "fire_armor": 3, "attack_cd_ticks": 48,
+      "move_speed": 1.25, "attack_range": 9.0, "min_range": 0.0, "splash_radius": 0.0, "collision_radius": 0.65,
+      "los_radius": 10, "garrison_cap": 0, "turn_rate_brad": 1024, "pack_ticks": 0, "charge_bonus_damage": 0,
+      "attr_flags": ["ATTR_NAVAL", "ATTR_FIRE_ARMOR"], "req_tech_slot": 255, "is_heavy": true, "is_ranged": true, "is_cavalry": false, "is_siege": false
+    }
+  ],
+  "buildings": [
+    {
+      "slot": 0, "id": "building.town_center", "entity_class": 16, "footprint_w": 4, "footprint_h": 4,
+      "cost": [0, 400, 0, 300], "build_ticks": 1200, "max_hp": 2400, "melee_armor": 5, "ranged_armor": 5, "fire_armor": 5,
+      "los_radius": 10, "min_age": 1, "garrison_cap": 15, "attack_damage": 8, "attack_range": 6.0, "attack_cd_ticks": 24, "pop_bonus": 10,
+      "attr_flags": ["ATTR_DROP_OFF_FOOD", "ATTR_DROP_OFF_WOOD", "ATTR_DROP_OFF_GOLD_STONE", "ATTR_GARRISONABLE", "ATTR_FIRE_ARMOR", "ATTR_INFLUENCE_AURA"],
+      "influence_radius": 6, "influence_type": 1, "influence_strength": 10, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 1, "id": "building.house", "entity_class": 19, "footprint_w": 2, "footprint_h": 2,
+      "cost": [0, 50, 0, 0], "build_ticks": 160, "max_hp": 450, "melee_armor": 0, "ranged_armor": 2, "fire_armor": 0,
+      "los_radius": 4, "min_age": 0, "garrison_cap": 0, "attack_damage": 0, "attack_range": 0.0, "attack_cd_ticks": 0, "pop_bonus": 10,
+      "attr_flags": ["ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 2, "id": "building.farm", "entity_class": 19, "footprint_w": 2, "footprint_h": 2,
+      "cost": [0, 75, 0, 0], "build_ticks": 96, "max_hp": 300, "melee_armor": 0, "ranged_armor": 0, "fire_armor": 0,
+      "los_radius": 3, "min_age": 0, "garrison_cap": 0, "attack_damage": 0, "attack_range": 0.0, "attack_cd_ticks": 0, "pop_bonus": 0,
+      "attr_flags": ["ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 3, "id": "building.mill", "entity_class": 19, "footprint_w": 2, "footprint_h": 2,
+      "cost": [0, 50, 0, 0], "build_ticks": 160, "max_hp": 550, "melee_armor": 0, "ranged_armor": 3, "fire_armor": 0,
+      "los_radius": 5, "min_age": 0, "garrison_cap": 0, "attack_damage": 0, "attack_range": 0.0, "attack_cd_ticks": 0, "pop_bonus": 0,
+      "attr_flags": ["ATTR_DROP_OFF_FOOD", "ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 4, "id": "building.lumber_camp", "entity_class": 19, "footprint_w": 2, "footprint_h": 2,
+      "cost": [0, 50, 0, 0], "build_ticks": 160, "max_hp": 550, "melee_armor": 0, "ranged_armor": 3, "fire_armor": 0,
+      "los_radius": 5, "min_age": 0, "garrison_cap": 0, "attack_damage": 0, "attack_range": 0.0, "attack_cd_ticks": 0, "pop_bonus": 0,
+      "attr_flags": ["ATTR_DROP_OFF_WOOD", "ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 5, "id": "building.mining_camp", "entity_class": 19, "footprint_w": 2, "footprint_h": 2,
+      "cost": [0, 50, 0, 0], "build_ticks": 160, "max_hp": 550, "melee_armor": 0, "ranged_armor": 3, "fire_armor": 0,
+      "los_radius": 5, "min_age": 0, "garrison_cap": 0, "attack_damage": 0, "attack_range": 0.0, "attack_cd_ticks": 0, "pop_bonus": 0,
+      "attr_flags": ["ATTR_DROP_OFF_GOLD_STONE", "ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 6, "id": "building.barracks", "entity_class": 18, "footprint_w": 3, "footprint_h": 3,
+      "cost": [0, 150, 0, 0], "build_ticks": 320, "max_hp": 1200, "melee_armor": 3, "ranged_armor": 5, "fire_armor": 0,
+      "los_radius": 6, "min_age": 0, "garrison_cap": 0, "attack_damage": 0, "attack_range": 0.0, "attack_cd_ticks": 0, "pop_bonus": 0,
+      "attr_flags": ["ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 7, "id": "building.archery_range", "entity_class": 18, "footprint_w": 3, "footprint_h": 3,
+      "cost": [0, 150, 0, 0], "build_ticks": 320, "max_hp": 1200, "melee_armor": 3, "ranged_armor": 5, "fire_armor": 0,
+      "los_radius": 6, "min_age": 1, "garrison_cap": 0, "attack_damage": 0, "attack_range": 0.0, "attack_cd_ticks": 0, "pop_bonus": 0,
+      "attr_flags": ["ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 8, "id": "building.stable", "entity_class": 18, "footprint_w": 3, "footprint_h": 3,
+      "cost": [0, 150, 0, 0], "build_ticks": 320, "max_hp": 1200, "melee_armor": 3, "ranged_armor": 5, "fire_armor": 0,
+      "los_radius": 6, "min_age": 1, "garrison_cap": 0, "attack_damage": 0, "attack_range": 0.0, "attack_cd_ticks": 0, "pop_bonus": 0,
+      "attr_flags": ["ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 9, "id": "building.siege_workshop", "entity_class": 18, "footprint_w": 3, "footprint_h": 3,
+      "cost": [0, 250, 0, 0], "build_ticks": 480, "max_hp": 1500, "melee_armor": 3, "ranged_armor": 5, "fire_armor": 0,
+      "los_radius": 6, "min_age": 2, "garrison_cap": 0, "attack_damage": 0, "attack_range": 0.0, "attack_cd_ticks": 0, "pop_bonus": 0,
+      "attr_flags": ["ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 10, "id": "building.blacksmith", "entity_class": 19, "footprint_w": 3, "footprint_h": 3,
+      "cost": [0, 150, 0, 0], "build_ticks": 320, "max_hp": 1200, "melee_armor": 3, "ranged_armor": 5, "fire_armor": 0,
+      "los_radius": 6, "min_age": 1, "garrison_cap": 0, "attack_damage": 0, "attack_range": 0.0, "attack_cd_ticks": 0, "pop_bonus": 0,
+      "attr_flags": ["ATTR_FIRE_ARMOR", "ATTR_INFLUENCE_AURA"],
+      "influence_radius": 4, "influence_type": 2, "influence_strength": 15, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 11, "id": "building.market", "entity_class": 19, "footprint_w": 3, "footprint_h": 3,
+      "cost": [0, 100, 0, 0], "build_ticks": 240, "max_hp": 1000, "melee_armor": 2, "ranged_armor": 4, "fire_armor": 0,
+      "los_radius": 6, "min_age": 1, "garrison_cap": 0, "attack_damage": 0, "attack_range": 0.0, "attack_cd_ticks": 0, "pop_bonus": 0,
+      "attr_flags": ["ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 12, "id": "building.monastery", "entity_class": 19, "footprint_w": 3, "footprint_h": 3,
+      "cost": [0, 200, 0, 0], "build_ticks": 400, "max_hp": 1200, "melee_armor": 2, "ranged_armor": 4, "fire_armor": 0,
+      "los_radius": 6, "min_age": 2, "garrison_cap": 0, "attack_damage": 0, "attack_range": 0.0, "attack_cd_ticks": 0, "pop_bonus": 0,
+      "attr_flags": ["ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 13, "id": "building.university", "entity_class": 19, "footprint_w": 3, "footprint_h": 3,
+      "cost": [0, 450, 0, 0], "build_ticks": 640, "max_hp": 1800, "melee_armor": 3, "ranged_armor": 5, "fire_armor": 0,
+      "los_radius": 6, "min_age": 3, "garrison_cap": 0, "attack_damage": 0, "attack_range": 0.0, "attack_cd_ticks": 0, "pop_bonus": 0,
+      "attr_flags": ["ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 14, "id": "building.dock", "entity_class": 20, "footprint_w": 3, "footprint_h": 3,
+      "cost": [0, 150, 0, 0], "build_ticks": 320, "max_hp": 1400, "melee_armor": 3, "ranged_armor": 5, "fire_armor": 0,
+      "los_radius": 8, "min_age": 0, "garrison_cap": 0, "attack_damage": 0, "attack_range": 0.0, "attack_cd_ticks": 0, "pop_bonus": 0,
+      "attr_flags": ["ATTR_NAVAL", "ATTR_DROP_OFF_FOOD", "ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 15, "id": "building.outpost", "entity_class": 16, "footprint_w": 2, "footprint_h": 2,
+      "cost": [0, 100, 0, 0], "build_ticks": 480, "max_hp": 750, "melee_armor": 2, "ranged_armor": 4, "fire_armor": 0,
+      "los_radius": 11, "min_age": 0, "garrison_cap": 5, "attack_damage": 6, "attack_range": 6.0, "attack_cd_ticks": 24, "pop_bonus": 0,
+      "attr_flags": ["ATTR_GARRISONABLE", "ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 16, "id": "building.keep", "entity_class": 16, "footprint_w": 4, "footprint_h": 4,
+      "cost": [0, 0, 0, 900], "build_ticks": 1280, "max_hp": 5000, "melee_armor": 6, "ranged_armor": 8, "fire_armor": 5,
+      "los_radius": 10, "min_age": 2, "garrison_cap": 15, "attack_damage": 12, "attack_range": 8.0, "attack_cd_ticks": 20, "pop_bonus": 0,
+      "attr_flags": ["ATTR_GARRISONABLE", "ATTR_BOILING_OIL", "ATTR_FIRE_ARMOR", "ATTR_INFLUENCE_AURA"],
+      "influence_radius": 6, "influence_type": 3, "influence_strength": 20, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 17, "id": "building.landmark_feudal_a", "entity_class": 17, "footprint_w": 4, "footprint_h": 4,
+      "cost": [400, 0, 200, 0], "build_ticks": 960, "max_hp": 3500, "melee_armor": 5, "ranged_armor": 6, "fire_armor": 4,
+      "los_radius": 8, "min_age": 0, "garrison_cap": 0, "attack_damage": 0, "attack_range": 0.0, "attack_cd_ticks": 0, "pop_bonus": 0,
+      "attr_flags": ["ATTR_LANDMARK", "ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 18, "id": "building.landmark_feudal_b", "entity_class": 17, "footprint_w": 4, "footprint_h": 4,
+      "cost": [400, 0, 200, 0], "build_ticks": 960, "max_hp": 3500, "melee_armor": 5, "ranged_armor": 6, "fire_armor": 4,
+      "los_radius": 8, "min_age": 0, "garrison_cap": 8, "attack_damage": 8, "attack_range": 7.0, "attack_cd_ticks": 24, "pop_bonus": 0,
+      "attr_flags": ["ATTR_LANDMARK", "ATTR_GARRISONABLE", "ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 19, "id": "building.landmark_castle_a", "entity_class": 17, "footprint_w": 4, "footprint_h": 4,
+      "cost": [1200, 0, 600, 0], "build_ticks": 1440, "max_hp": 4500, "melee_armor": 5, "ranged_armor": 7, "fire_armor": 5,
+      "los_radius": 8, "min_age": 1, "garrison_cap": 0, "attack_damage": 0, "attack_range": 0.0, "attack_cd_ticks": 0, "pop_bonus": 0,
+      "attr_flags": ["ATTR_LANDMARK", "ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 20, "id": "building.landmark_castle_b", "entity_class": 17, "footprint_w": 4, "footprint_h": 4,
+      "cost": [1200, 0, 600, 0], "build_ticks": 1440, "max_hp": 4500, "melee_armor": 5, "ranged_armor": 7, "fire_armor": 5,
+      "los_radius": 9, "min_age": 1, "garrison_cap": 12, "attack_damage": 10, "attack_range": 8.0, "attack_cd_ticks": 22, "pop_bonus": 0,
+      "attr_flags": ["ATTR_LANDMARK", "ATTR_GARRISONABLE", "ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 21, "id": "building.landmark_imperial_a", "entity_class": 17, "footprint_w": 4, "footprint_h": 4,
+      "cost": [2400, 0, 1200, 0], "build_ticks": 1920, "max_hp": 5500, "melee_armor": 6, "ranged_armor": 8, "fire_armor": 6,
+      "los_radius": 9, "min_age": 2, "garrison_cap": 0, "attack_damage": 0, "attack_range": 0.0, "attack_cd_ticks": 0, "pop_bonus": 0,
+      "attr_flags": ["ATTR_LANDMARK", "ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 22, "id": "building.landmark_imperial_b", "entity_class": 17, "footprint_w": 4, "footprint_h": 4,
+      "cost": [2400, 0, 1200, 0], "build_ticks": 1920, "max_hp": 5500, "melee_armor": 6, "ranged_armor": 8, "fire_armor": 6,
+      "los_radius": 10, "min_age": 2, "garrison_cap": 15, "attack_damage": 12, "attack_range": 8.0, "attack_cd_ticks": 20, "pop_bonus": 0,
+      "attr_flags": ["ATTR_LANDMARK", "ATTR_GARRISONABLE", "ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 23, "id": "building.wonder", "entity_class": 17, "footprint_w": 5, "footprint_h": 5,
+      "cost": [3000, 3000, 3000, 3000], "build_ticks": 3200, "max_hp": 6000, "melee_armor": 6, "ranged_armor": 8, "fire_armor": 6,
+      "los_radius": 10, "min_age": 3, "garrison_cap": 0, "attack_damage": 0, "attack_range": 0.0, "attack_cd_ticks": 0, "pop_bonus": 0,
+      "attr_flags": ["ATTR_WONDER", "ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 24, "id": "wall.palisade_segment", "entity_class": 22, "footprint_w": 1, "footprint_h": 1,
+      "cost": [0, 5, 0, 0], "build_ticks": 48, "max_hp": 450, "melee_armor": 0, "ranged_armor": 3, "fire_armor": 0,
+      "los_radius": 4, "min_age": 0, "garrison_cap": 0, "attack_damage": 0, "attack_range": 0.0, "attack_cd_ticks": 0, "pop_bonus": 0,
+      "attr_flags": ["ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 25, "id": "wall.palisade_gate", "entity_class": 21, "footprint_w": 4, "footprint_h": 1,
+      "cost": [0, 25, 0, 0], "build_ticks": 128, "max_hp": 900, "melee_armor": 0, "ranged_armor": 4, "fire_armor": 0,
+      "los_radius": 4, "min_age": 0, "garrison_cap": 0, "attack_damage": 0, "attack_range": 0.0, "attack_cd_ticks": 0, "pop_bonus": 0,
+      "attr_flags": ["ATTR_GATE", "ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 26, "id": "wall.stone_segment", "entity_class": 22, "footprint_w": 1, "footprint_h": 1,
+      "cost": [0, 0, 0, 15], "build_ticks": 96, "max_hp": 1200, "melee_armor": 5, "ranged_armor": 10, "fire_armor": 4,
+      "los_radius": 5, "min_age": 1, "garrison_cap": 0, "attack_damage": 0, "attack_range": 0.0, "attack_cd_ticks": 0, "pop_bonus": 0,
+      "attr_flags": ["ATTR_WALL_BOARDABLE", "ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 27, "id": "wall.stone_gate", "entity_class": 21, "footprint_w": 4, "footprint_h": 1,
+      "cost": [0, 0, 0, 75], "build_ticks": 256, "max_hp": 2400, "melee_armor": 5, "ranged_armor": 10, "fire_armor": 4,
+      "los_radius": 5, "min_age": 1, "garrison_cap": 0, "attack_damage": 0, "attack_range": 0.0, "attack_cd_ticks": 0, "pop_bonus": 0,
+      "attr_flags": ["ATTR_WALL_BOARDABLE", "ATTR_GATE", "ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 28, "id": "wall.stone_tower", "entity_class": 22, "footprint_w": 1, "footprint_h": 1,
+      "cost": [0, 0, 0, 300], "build_ticks": 480, "max_hp": 2000, "melee_armor": 5, "ranged_armor": 10, "fire_armor": 4,
+      "los_radius": 9, "min_age": 1, "garrison_cap": 4, "attack_damage": 10, "attack_range": 8.0, "attack_cd_ticks": 24, "pop_bonus": 0,
+      "attr_flags": ["ATTR_WALL_BOARDABLE", "ATTR_BOILING_OIL", "ATTR_GARRISONABLE", "ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 29, "id": "wall.stone_ramp", "entity_class": 22, "footprint_w": 2, "footprint_h": 2,
+      "cost": [0, 0, 0, 50], "build_ticks": 160, "max_hp": 1400, "melee_armor": 4, "ranged_armor": 8, "fire_armor": 4,
+      "los_radius": 5, "min_age": 1, "garrison_cap": 0, "attack_damage": 0, "attack_range": 0.0, "attack_cd_ticks": 0, "pop_bonus": 0,
+      "attr_flags": ["ATTR_WALL_BOARDABLE", "ATTR_WALL_RAMP", "ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 255, "spawns_unit_slot": 255
+    },
+    {
+      "slot": 30, "id": "building.field_battering_ram", "entity_class": 10, "footprint_w": 1, "footprint_h": 1,
+      "cost": [0, 250, 0, 0], "build_ticks": 320, "max_hp": 420, "melee_armor": 0, "ranged_armor": 45, "fire_armor": 0,
+      "los_radius": 5, "min_age": 1, "garrison_cap": 16, "attack_damage": 0, "attack_range": 0.0, "attack_cd_ticks": 0, "pop_bonus": 0,
+      "attr_flags": ["ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 12, "spawns_unit_slot": 10
+    },
+    {
+      "slot": 31, "id": "building.field_siege_tower", "entity_class": 10, "footprint_w": 1, "footprint_h": 1,
+      "cost": [0, 100, 0, 0], "build_ticks": 192, "max_hp": 320, "melee_armor": 0, "ranged_armor": 45, "fire_armor": 0,
+      "los_radius": 6, "min_age": 1, "garrison_cap": 8, "attack_damage": 0, "attack_range": 0.0, "attack_cd_ticks": 0, "pop_bonus": 0,
+      "attr_flags": ["ATTR_FIRE_ARMOR"],
+      "influence_radius": 0, "influence_type": 0, "influence_strength": 0, "req_tech_slot": 12, "spawns_unit_slot": 11
+    }
+  ],
+  "techs": [
+    { "slot": 0,  "id": "tech.melee_atk_1",        "researched_at_build_slot": 10, "min_age": 1, "req_tech_slot": 255, "cost": [25, 0, 75, 0],    "research_ticks": 480,  "effect_type": "MeleeAtk",        "effect_value": 1,  "target_landmark_build_slot": 255 },
+    { "slot": 1,  "id": "tech.melee_atk_2",        "researched_at_build_slot": 10, "min_age": 2, "req_tech_slot": 0,   "cost": [100, 0, 250, 0],  "research_ticks": 720,  "effect_type": "MeleeAtk",        "effect_value": 1,  "target_landmark_build_slot": 255 },
+    { "slot": 2,  "id": "tech.melee_atk_3",        "researched_at_build_slot": 10, "min_age": 3, "req_tech_slot": 1,   "cost": [250, 0, 500, 0],  "research_ticks": 960,  "effect_type": "MeleeAtk",        "effect_value": 1,  "target_landmark_build_slot": 255 },
+    { "slot": 3,  "id": "tech.melee_arm_1",        "researched_at_build_slot": 10, "min_age": 1, "req_tech_slot": 255, "cost": [25, 0, 75, 0],    "research_ticks": 480,  "effect_type": "MeleeArm",        "effect_value": 1,  "target_landmark_build_slot": 255 },
+    { "slot": 4,  "id": "tech.melee_arm_2",        "researched_at_build_slot": 10, "min_age": 2, "req_tech_slot": 3,   "cost": [100, 0, 250, 0],  "research_ticks": 720,  "effect_type": "MeleeArm",        "effect_value": 1,  "target_landmark_build_slot": 255 },
+    { "slot": 5,  "id": "tech.melee_arm_3",        "researched_at_build_slot": 10, "min_age": 3, "req_tech_slot": 4,   "cost": [250, 0, 500, 0],  "research_ticks": 960,  "effect_type": "MeleeArm",        "effect_value": 1,  "target_landmark_build_slot": 255 },
+    { "slot": 6,  "id": "tech.ranged_atk_1",       "researched_at_build_slot": 10, "min_age": 1, "req_tech_slot": 255, "cost": [25, 0, 75, 0],    "research_ticks": 480,  "effect_type": "RangedAtk",       "effect_value": 1,  "target_landmark_build_slot": 255 },
+    { "slot": 7,  "id": "tech.ranged_atk_2",       "researched_at_build_slot": 10, "min_age": 2, "req_tech_slot": 6,   "cost": [100, 0, 250, 0],  "research_ticks": 720,  "effect_type": "RangedAtk",       "effect_value": 1,  "target_landmark_build_slot": 255 },
+    { "slot": 8,  "id": "tech.ranged_atk_3",       "researched_at_build_slot": 10, "min_age": 3, "req_tech_slot": 7,   "cost": [250, 0, 500, 0],  "research_ticks": 960,  "effect_type": "RangedAtk",       "effect_value": 1,  "target_landmark_build_slot": 255 },
+    { "slot": 9,  "id": "tech.ranged_arm_1",       "researched_at_build_slot": 10, "min_age": 1, "req_tech_slot": 255, "cost": [25, 0, 75, 0],    "research_ticks": 480,  "effect_type": "RangedArm",       "effect_value": 1,  "target_landmark_build_slot": 255 },
+    { "slot": 10, "id": "tech.ranged_arm_2",       "researched_at_build_slot": 10, "min_age": 2, "req_tech_slot": 9,   "cost": [100, 0, 250, 0],  "research_ticks": 720,  "effect_type": "RangedArm",       "effect_value": 1,  "target_landmark_build_slot": 255 },
+    { "slot": 11, "id": "tech.ranged_arm_3",       "researched_at_build_slot": 10, "min_age": 3, "req_tech_slot": 10,  "cost": [250, 0, 500, 0],  "research_ticks": 960,  "effect_type": "RangedArm",       "effect_value": 1,  "target_landmark_build_slot": 255 },
+    { "slot": 12, "id": "tech.siege_engineering",  "researched_at_build_slot": 10, "min_age": 1, "req_tech_slot": 255, "cost": [0, 50, 125, 0],   "research_ticks": 480,  "effect_type": "SiegeEngineering","effect_value": 1,  "target_landmark_build_slot": 255 },
+    { "slot": 13, "id": "tech.horticulture",       "researched_at_build_slot": 3,  "min_age": 1, "req_tech_slot": 255, "cost": [0, 75, 175, 0],   "research_ticks": 480,  "effect_type": "FoodGather",      "effect_value": 15, "target_landmark_build_slot": 255 },
+    { "slot": 14, "id": "tech.fertilization",      "researched_at_build_slot": 3,  "min_age": 2, "req_tech_slot": 13,  "cost": [0, 100, 250, 0],  "research_ticks": 720,  "effect_type": "FoodGather",      "effect_value": 15, "target_landmark_build_slot": 255 },
+    { "slot": 15, "id": "tech.cross_breeding",     "researched_at_build_slot": 3,  "min_age": 3, "req_tech_slot": 14,  "cost": [0, 200, 500, 0],  "research_ticks": 960,  "effect_type": "FoodGather",      "effect_value": 15, "target_landmark_build_slot": 255 },
+    { "slot": 16, "id": "tech.pro_scouts",         "researched_at_build_slot": 3,  "min_age": 1, "req_tech_slot": 255, "cost": [0, 75, 275, 0],   "research_ticks": 720,  "effect_type": "ProScouts",       "effect_value": 1,  "target_landmark_build_slot": 255 },
+    { "slot": 17, "id": "tech.double_broadaxe",    "researched_at_build_slot": 4,  "min_age": 1, "req_tech_slot": 255, "cost": [0, 75, 175, 0],   "research_ticks": 480,  "effect_type": "WoodGather",      "effect_value": 15, "target_landmark_build_slot": 255 },
+    { "slot": 18, "id": "tech.lumber_preservation","researched_at_build_slot": 4,  "min_age": 2, "req_tech_slot": 17,  "cost": [0, 100, 250, 0],  "research_ticks": 720,  "effect_type": "WoodGather",      "effect_value": 15, "target_landmark_build_slot": 255 },
+    { "slot": 19, "id": "tech.crosscut_saw",       "researched_at_build_slot": 4,  "min_age": 3, "req_tech_slot": 18,  "cost": [0, 200, 500, 0],  "research_ticks": 960,  "effect_type": "WoodGather",      "effect_value": 15, "target_landmark_build_slot": 255 },
+    { "slot": 20, "id": "tech.specialized_pick",   "researched_at_build_slot": 5,  "min_age": 1, "req_tech_slot": 255, "cost": [0, 75, 175, 0],   "research_ticks": 480,  "effect_type": "MiningGather",    "effect_value": 15, "target_landmark_build_slot": 255 },
+    { "slot": 21, "id": "tech.shaft_mining",       "researched_at_build_slot": 5,  "min_age": 2, "req_tech_slot": 20,  "cost": [0, 100, 250, 0],  "research_ticks": 720,  "effect_type": "MiningGather",    "effect_value": 15, "target_landmark_build_slot": 255 },
+    { "slot": 22, "id": "tech.cupellation",        "researched_at_build_slot": 5,  "min_age": 3, "req_tech_slot": 21,  "cost": [0, 200, 500, 0],  "research_ticks": 960,  "effect_type": "MiningGather",    "effect_value": 15, "target_landmark_build_slot": 255 },
+    { "slot": 23, "id": "tech.textiles",           "researched_at_build_slot": 0,  "min_age": 1, "req_tech_slot": 255, "cost": [50, 0, 100, 0],   "research_ticks": 320,  "effect_type": "VillagerHp",      "effect_value": 25, "target_landmark_build_slot": 255 },
+    { "slot": 24, "id": "tech.wheelbarrow",        "researched_at_build_slot": 3,  "min_age": 0, "req_tech_slot": 255, "cost": [0, 50, 150, 0],   "research_ticks": 480,  "effect_type": "CarryCap",        "effect_value": 5,  "target_landmark_build_slot": 255 },
+    { "slot": 25, "id": "tech.herbal_medicine",    "researched_at_build_slot": 12, "min_age": 2, "req_tech_slot": 255, "cost": [0, 0, 100, 0],    "research_ticks": 480,  "effect_type": "HealRate",        "effect_value": 50, "target_landmark_build_slot": 255 },
+    { "slot": 26, "id": "tech.piety",              "researched_at_build_slot": 12, "min_age": 2, "req_tech_slot": 255, "cost": [0, 0, 200, 0],    "research_ticks": 640,  "effect_type": "MonkHp",          "effect_value": 40, "target_landmark_build_slot": 255 },
+    { "slot": 27, "id": "tech.tithe_barns",        "researched_at_build_slot": 12, "min_age": 3, "req_tech_slot": 255, "cost": [0, 0, 350, 0],    "research_ticks": 720,  "effect_type": "RelicGold",       "effect_value": 25, "target_landmark_build_slot": 255 },
+    { "slot": 28, "id": "tech.chemistry",          "researched_at_build_slot": 13, "min_age": 3, "req_tech_slot": 255, "cost": [300, 0, 700, 0],  "research_ticks": 960,  "effect_type": "Chemistry",       "effect_value": 20, "target_landmark_build_slot": 255 },
+    { "slot": 29, "id": "tech.biology",            "researched_at_build_slot": 13, "min_age": 3, "req_tech_slot": 255, "cost": [300, 0, 700, 0],  "research_ticks": 960,  "effect_type": "Biology",         "effect_value": 20, "target_landmark_build_slot": 255 },
+    { "slot": 30, "id": "tech.court_architects",   "researched_at_build_slot": 13, "min_age": 3, "req_tech_slot": 255, "cost": [0, 300, 700, 0],  "research_ticks": 960,  "effect_type": "BuildingHp",      "effect_value": 30, "target_landmark_build_slot": 255 },
+    { "slot": 31, "id": "tech.ballistics",         "researched_at_build_slot": 13, "min_age": 3, "req_tech_slot": 255, "cost": [0, 300, 700, 0],  "research_ticks": 960,  "effect_type": "Ballistics",      "effect_value": 1,  "target_landmark_build_slot": 255 },
+    { "slot": 32, "id": "tech.boiling_oil",        "researched_at_build_slot": 13, "min_age": 2, "req_tech_slot": 255, "cost": [0, 100, 250, 0],  "research_ticks": 640,  "effect_type": "BoilingOil",      "effect_value": 1,  "target_landmark_build_slot": 255 },
+    { "slot": 33, "id": "tech.siege_works",        "researched_at_build_slot": 13, "min_age": 3, "req_tech_slot": 255, "cost": [0, 300, 700, 0],  "research_ticks": 960,  "effect_type": "SiegeHp",         "effect_value": 20, "target_landmark_build_slot": 255 },
+    { "slot": 34, "id": "tech.armored_hull",       "researched_at_build_slot": 14, "min_age": 2, "req_tech_slot": 255, "cost": [0, 150, 350, 0],  "research_ticks": 720,  "effect_type": "ShipArmor",       "effect_value": 2,  "target_landmark_build_slot": 255 },
+    { "slot": 35, "id": "tech.naval_gunpowder",    "researched_at_build_slot": 14, "min_age": 3, "req_tech_slot": 255, "cost": [0, 250, 500, 0],  "research_ticks": 960,  "effect_type": "ShipGunpowder",   "effect_value": 20, "target_landmark_build_slot": 255 },
+    { "slot": 36, "id": "tech.drift_nets",         "researched_at_build_slot": 14, "min_age": 1, "req_tech_slot": 255, "cost": [0, 75, 175, 0],   "research_ticks": 480,  "effect_type": "FishGather",      "effect_value": 20, "target_landmark_build_slot": 255 },
+    { "slot": 37, "id": "tech.incendiaries",       "researched_at_build_slot": 14, "min_age": 3, "req_tech_slot": 255, "cost": [0, 200, 400, 0],  "research_ticks": 720,  "effect_type": "ShipDemoDamage",  "effect_value": 40, "target_landmark_build_slot": 255 },
+    { "slot": 38, "id": "tech.age_feudal_a",       "researched_at_build_slot": 0,  "min_age": 0, "req_tech_slot": 255, "cost": [400, 0, 200, 0],  "research_ticks": 960,  "effect_type": "AgeUpLandmark",   "effect_value": 1,  "target_landmark_build_slot": 17  },
+    { "slot": 39, "id": "tech.age_feudal_b",       "researched_at_build_slot": 0,  "min_age": 0, "req_tech_slot": 255, "cost": [400, 0, 200, 0],  "research_ticks": 960,  "effect_type": "AgeUpLandmark",   "effect_value": 1,  "target_landmark_build_slot": 18  },
+    { "slot": 40, "id": "tech.age_castle_a",       "researched_at_build_slot": 0,  "min_age": 1, "req_tech_slot": 255, "cost": [1200, 0, 600, 0], "research_ticks": 1440, "effect_type": "AgeUpLandmark",   "effect_value": 2,  "target_landmark_build_slot": 19  },
+    { "slot": 41, "id": "tech.age_castle_b",       "researched_at_build_slot": 0,  "min_age": 1, "req_tech_slot": 255, "cost": [1200, 0, 600, 0], "research_ticks": 1440, "effect_type": "AgeUpLandmark",   "effect_value": 2,  "target_landmark_build_slot": 20  },
+    { "slot": 42, "id": "tech.age_imperial_a",     "researched_at_build_slot": 0,  "min_age": 2, "req_tech_slot": 255, "cost": [2400, 0, 1200, 0],"research_ticks": 1920, "effect_type": "AgeUpLandmark",   "effect_value": 3,  "target_landmark_build_slot": 21  },
+    { "slot": 43, "id": "tech.age_imperial_b",     "researched_at_build_slot": 0,  "min_age": 2, "req_tech_slot": 255, "cost": [2400, 0, 1200, 0],"research_ticks": 1920, "effect_type": "AgeUpLandmark",   "effect_value": 3,  "target_landmark_build_slot": 22  }
+  ]
+}

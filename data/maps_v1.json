@@ -1,0 +1,112 @@
+{
+  "map_tiers": [
+    {
+      "id": "micro",
+      "width": 104,
+      "height": 104,
+      "1v1_default": true
+    },
+    {
+      "id": "small",
+      "width": 128,
+      "height": 128,
+      "1v1_default": true
+    },
+    {
+      "id": "medium",
+      "width": 160,
+      "height": 160,
+      "1v1_default": false
+    },
+    {
+      "id": "large",
+      "width": 192,
+      "height": 192,
+      "1v1_default": false
+    },
+    {
+      "id": "gigantic",
+      "width": 256,
+      "height": 256,
+      "1v1_default": false
+    }
+  ],
+  "map_presets": [
+    {
+      "id": "dry_arabia",
+      "style": "DryArabia",
+      "water_ratio": 0.0,
+      "sacred_site_count": 3,
+      "trade_post_count": 2,
+      "relic_count": 5,
+      "stealth_grove_count": 4,
+      "cliff_count": 4,
+      "neutral_forest_clusters": 8,
+      "neutral_gold_clusters": 6,
+      "neutral_stone_clusters": 4,
+      "neutral_deer_herds": 4,
+      "neutral_boars": 2,
+      "starting_sheep_per_player": 6,
+      "starting_berries_per_player": 6,
+      "base_elevation": 0,
+      "center_elevation": 0
+    },
+    {
+      "id": "archipelago",
+      "style": "Archipelago",
+      "water_ratio": 0.45,
+      "sacred_site_count": 2,
+      "trade_post_count": 2,
+      "relic_count": 4,
+      "stealth_grove_count": 2,
+      "cliff_count": 0,
+      "neutral_forest_clusters": 4,
+      "neutral_gold_clusters": 4,
+      "neutral_stone_clusters": 4,
+      "neutral_deer_herds": 2,
+      "neutral_boars": 0,
+      "starting_sheep_per_player": 6,
+      "starting_berries_per_player": 6,
+      "base_elevation": 0,
+      "center_elevation": 0
+    },
+    {
+      "id": "hill_and_dale",
+      "style": "HillAndDale",
+      "water_ratio": 0.05,
+      "sacred_site_count": 3,
+      "trade_post_count": 2,
+      "relic_count": 5,
+      "stealth_grove_count": 6,
+      "cliff_count": 6,
+      "neutral_forest_clusters": 8,
+      "neutral_gold_clusters": 6,
+      "neutral_stone_clusters": 4,
+      "neutral_deer_herds": 4,
+      "neutral_boars": 2,
+      "starting_sheep_per_player": 6,
+      "starting_berries_per_player": 6,
+      "base_elevation": 2,
+      "center_elevation": 0
+    },
+    {
+      "id": "king_of_the_hill",
+      "style": "KingOfTheHill",
+      "water_ratio": 0.0,
+      "sacred_site_count": 1,
+      "trade_post_count": 2,
+      "relic_count": 5,
+      "stealth_grove_count": 4,
+      "cliff_count": 4,
+      "neutral_forest_clusters": 8,
+      "neutral_gold_clusters": 8,
+      "neutral_stone_clusters": 6,
+      "neutral_deer_herds": 4,
+      "neutral_boars": 2,
+      "starting_sheep_per_player": 6,
+      "starting_berries_per_player": 6,
+      "base_elevation": 0,
+      "center_elevation": 2
+    }
+  ]
+}

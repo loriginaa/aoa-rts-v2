@@ -1,4 +1,4 @@
-name: AoA RTS v2 M0 Determinism CI
+name: AoA RTS v2 Determinism CI
 
 on:
   push:
@@ -29,7 +29,7 @@ jobs:
       - name: Run CTest
         run: ctest --test-dir build -C ${{ matrix.config }} --output-on-failure
 
-      - name: Verify bit-exact XXH64 determinism
+      - name: Verify M0 math bit-exact XXH64 determinism
         shell: bash
         run: |
           if [ -x "./build/core/${{ matrix.config }}/aoa_determinism_check.exe" ]; then
@@ -43,3 +43,34 @@ jobs:
           fi
           echo "Running $DET_BIN"
           "$DET_BIN" --expected 84518e407245b55a
+
+      - name: Verify M1a 10k-tick sim + replay bit-exact XXH64 determinism
+        shell: bash
+        run: |
+          if [ -x "./build/core/${{ matrix.config }}/aoa_sim_determinism_check.exe" ]; then
+            SIM_DET_BIN="./build/core/${{ matrix.config }}/aoa_sim_determinism_check.exe"
+          elif [ -x "./build/core/${{ matrix.config }}/aoa_sim_determinism_check" ]; then
+            SIM_DET_BIN="./build/core/${{ matrix.config }}/aoa_sim_determinism_check"
+          elif [ -x "./build/core/aoa_sim_determinism_check.exe" ]; then
+            SIM_DET_BIN="./build/core/aoa_sim_determinism_check.exe"
+          else
+            SIM_DET_BIN="./build/core/aoa_sim_determinism_check"
+          fi
+          echo "Running $SIM_DET_BIN"
+          "$SIM_DET_BIN" --ticks 10000 --verify-replay --expected 60f956078013b1cd
+
+  sanitizers:
+    name: ubuntu-latest (RelWithDebInfo ASan+UBSan)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake (ASan+UBSan)
+        run: cmake -S . -B build-san -DCMAKE_BUILD_TYPE=RelWithDebInfo -DAOA_ENABLE_SANITIZERS=ON
+
+      - name: Build (ASan+UBSan)
+        run: cmake --build build-san --parallel 4
+
+      - name: Run CTest (ASan+UBSan)
+        run: ctest --test-dir build-san --parallel 4 --output-on-failure
