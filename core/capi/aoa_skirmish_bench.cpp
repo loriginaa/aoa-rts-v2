@@ -309,9 +309,10 @@ bool setup_400_unit_skirmish(AoaWorld* w, uint16_t map_dim) {
 
         for (const auto& c : cands) {
             AoaStage2Choice s2{};
-            s2.select_mode = (has_builder_slot && test_bit(m2.entity_slot_mask, builder_slot))
-                                 ? AOA_SEL_SINGLE_ENTITY
-                                 : AOA_SEL_NONE;
+            s2.select_mode = static_cast<uint8_t>(
+                (has_builder_slot && test_bit(m2.entity_slot_mask, builder_slot))
+                    ? AOA_SEL_SINGLE_ENTITY
+                    : AOA_SEL_NONE);
             s2.src_entity_slot = (s2.select_mode == AOA_SEL_SINGLE_ENTITY) ? builder_slot : 0u;
             s2.coarse_xy = c.second;
 
@@ -353,7 +354,8 @@ bool setup_400_unit_skirmish(AoaWorld* w, uint16_t map_dim) {
         const int batch = use_x5 ? 5 : 1;
         if (!use_x5 && rem >= 5 && cap_left < 5) return; // wait for pop_cap room
 
-        const uint8_t verb = use_x5 ? AOA_VERB_TRAIN_UNIT_X5 : AOA_VERB_TRAIN_UNIT_X1;
+        const uint8_t verb = static_cast<uint8_t>(
+            use_x5 ? AOA_VERB_TRAIN_UNIT_X5 : AOA_VERB_TRAIN_UNIT_X1);
         AoaStage1Choice s1{verb, uslot, {0u, 0u}};
         AoaMaskStage2 m2{};
         if (aoa_mask_stage2(w, p, &s1, &m2) != AOA_OK) return;
