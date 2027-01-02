@@ -76,8 +76,11 @@ jobs:
           "$BENCH_BIN" --ticks 2000 --verify-determinism
 
       - name: Verify AOA_NO_PRIVILEGED library & consumer build
+        env:
+          CFLAGS: -DAOA_NO_PRIVILEGED
+          CXXFLAGS: -DAOA_NO_PRIVILEGED
         run: |
-          cmake -S . -B build-nopriv -DCMAKE_BUILD_TYPE=${{ matrix.config }} -DCMAKE_C_FLAGS="-DAOA_NO_PRIVILEGED" -DCMAKE_CXX_FLAGS="-DAOA_NO_PRIVILEGED"
+          cmake -S . -B build-nopriv -DCMAKE_BUILD_TYPE=${{ matrix.config }}
           cmake --build build-nopriv --config ${{ matrix.config }} --target aoa_capi test_capi_no_priv_c99 test_capi_no_priv_cpp --parallel 4
           ctest --test-dir build-nopriv -C ${{ matrix.config }} -R "test_capi_no_priv_" --output-on-failure
 
