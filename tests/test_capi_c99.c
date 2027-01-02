@@ -136,9 +136,9 @@ int main(void) {
     }
 
     CHECK(aoa_get_civ_catalog(world, 0u, catalog) == AOA_OK);
-    CHECK(catalog->build_count == 0u);
-    CHECK(catalog->train_count == 0u);
-    CHECK(catalog->tech_count == 0u);
+    CHECK(catalog->build_count == 32u);
+    CHECK(catalog->train_count == 23u);
+    CHECK(catalog->tech_count == 44u);
 
     CHECK(aoa_get_actor_obs(world, 2u, actor_obs) == AOA_OK);
     CHECK(actor_obs->tick == 1u);
@@ -176,7 +176,7 @@ int main(void) {
 
     ai_act.exec_tick = 1u + AOA_AI_CMD_DELAY_TICKS;
     ai_act.player_slot = 1u;
-    ai_act.verb = AOA_VERB_NO_OP;
+    ai_act.verb = AOA_VERB_MOVE;
     ai_act.catalog_slot = 0u;
     ai_act.select_mode = AOA_SEL_NONE;
     ai_act.entity_class = 0u;
@@ -191,6 +191,9 @@ int main(void) {
     ai_act.dst_entity_slot = 0u;
     ai_act.src_coarse_xy = 0u;
     ai_act.dst_coarse_xy = 0u;
+    CHECK(aoa_submit_ai_action(world, &ai_act) == AOA_ERR_ILLEGAL_ACTION);
+
+    ai_act.verb = AOA_VERB_NO_OP;
     CHECK(aoa_submit_ai_action(world, &ai_act) == AOA_OK);
 
     sel_ids[0] = 101u;
@@ -211,15 +214,33 @@ int main(void) {
     hcmd.selected_entity_ids = sel_ids;
     CHECK(aoa_submit_human_command(world, &hcmd) == AOA_OK);
 
-    CHECK(aoa_replay_start_record(world) == AOA_OK);
-    CHECK(aoa_replay_stop_and_save(world, "m0_stub_replay.aoarep") == AOA_OK);
+    /* Recording cannot start when tick > 0 */
+    CHECK(aoa_replay_start_record(world) == AOA_ERR_INVALID_TICK);
 
-    replay = aoa_replay_open("m0_stub_replay.aoarep");
-    CHECK(replay != NULL);
-    if (replay != NULL) {
-        CHECK(aoa_replay_step_next(replay, world, &eof) == AOA_OK);
-        CHECK(eof == 1u);
-        aoa_replay_close(replay);
+    /* Record and play back on fresh tick == 0 worlds */
+    {
+        AoaWorld* rec_world = aoa_create(0x123456789ABCDEF0ULL, "{\"map\":\"dry_arabia\"}", 4u, 128u, 128u);
+        AoaWorld* play_world = aoa_create(0x123456789ABCDEF0ULL, "{\"map\":\"dry_arabia\"}", 4u, 128u, 128u);
+        uint64_t expected_hash = 0ULL;
+        CHECK(rec_world != NULL && play_world != NULL);
+        if (rec_world != NULL && play_world != NULL) {
+            CHECK(aoa_replay_start_record(rec_world) == AOA_OK);
+            CHECK(aoa_step_tick(rec_world) == AOA_OK);
+            expected_hash = aoa_state_hash(rec_world);
+            CHECK(aoa_replay_stop_and_save(rec_world, "capi_c99_replay.aoarep") == AOA_OK);
+
+            replay = aoa_replay_open("capi_c99_replay.aoarep");
+            CHECK(replay != NULL);
+            if (replay != NULL) {
+                CHECK(aoa_replay_step_next(replay, play_world, &eof) == AOA_OK);
+                CHECK(eof == 1u);
+                CHECK(aoa_state_hash(play_world) == expected_hash);
+                aoa_replay_close(replay);
+            }
+            remove("capi_c99_replay.aoarep");
+        }
+        aoa_destroy(rec_world);
+        aoa_destroy(play_world);
     }
     aoa_replay_close(NULL);
 

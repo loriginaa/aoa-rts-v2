@@ -3,6 +3,7 @@
 #include "math/trig_lut.hpp"
 
 #include <algorithm>
+#include <cstring>
 
 namespace aoa {
 namespace sim {
@@ -218,77 +219,9 @@ Fixed32 World::tick_dt() const noexcept {
     return Fixed32::from_ratio(1, AOA_TICK_HZ);
 }
 
-uint32_t World::tick() const noexcept { return tick_; }
-uint64_t World::seed() const noexcept { return seed_; }
-uint32_t World::player_count() const noexcept { return player_count_; }
-uint16_t World::map_w() const noexcept { return map_w_; }
-uint16_t World::map_h() const noexcept { return map_h_; }
-const Ruleset& World::ruleset() const noexcept { return ruleset_; }
-uint64_t World::ruleset_hash() const noexcept { return ruleset_hash_; }
-
 bool World::is_game_over() const noexcept { return game_over_; }
 int8_t World::winning_team() const noexcept { return winning_team_; }
 VictoryReason World::victory_reason() const noexcept { return victory_reason_; }
-
-const std::vector<Entity>& World::entities() const noexcept { return entities_; }
-const aoa::nav::NavGrid& World::nav_grid() const noexcept { return nav_grid_; }
-
-const Entity* World::find_entity(uint32_t entity_id) const noexcept {
-    if (entity_id == 0u) return nullptr;
-    auto it = std::lower_bound(entities_.begin(), entities_.end(), entity_id,
-                               [](const Entity& e, uint32_t id) { return e.id < id; });
-    if (it != entities_.end() && it->id == entity_id) {
-        return &(*it);
-    }
-    return nullptr;
-}
-
-Entity* World::find_entity_mut(EntityID id) noexcept {
-    if (id == 0u) return nullptr;
-    auto it = std::lower_bound(entities_.begin(), entities_.end(), id,
-                               [](const Entity& e, uint32_t eid) { return e.id < eid; });
-    if (it != entities_.end() && it->id == id) {
-        return &(*it);
-    }
-    return nullptr;
-}
-
-const PlayerState& World::player(uint8_t slot) const noexcept {
-    const uint8_t idx = (slot < AOA_MAX_PLAYERS) ? slot : 0u;
-    return players_[idx];
-}
-
-const Tile& World::tile(uint16_t x, uint16_t y) const noexcept {
-    static const Tile kEmptyTile{};
-    if (x >= map_w_ || y >= map_h_) {
-        return kEmptyTile;
-    }
-    return tiles_[static_cast<size_t>(y) * static_cast<size_t>(map_w_) + static_cast<size_t>(x)];
-}
-
-Tile& World::tile_mut(uint16_t x, uint16_t y) noexcept {
-    return tiles_[static_cast<size_t>(y) * static_cast<size_t>(map_w_) + static_cast<size_t>(x)];
-}
-
-bool World::in_bounds(int32_t x, int32_t y) const noexcept {
-    return x >= 0 && y >= 0 && x < static_cast<int32_t>(map_w_) && y < static_cast<int32_t>(map_h_);
-}
-
-uint8_t World::fog_state(uint8_t viewer_slot, uint16_t x, uint16_t y) const noexcept {
-    if (viewer_slot >= player_count_ || x >= map_w_ || y >= map_h_) {
-        return 0u;
-    }
-    return players_[viewer_slot].fog_state[static_cast<size_t>(y) * static_cast<size_t>(map_w_) +
-                                           static_cast<size_t>(x)];
-}
-
-uint8_t World::influence_aura(uint8_t player_slot, uint16_t x, uint16_t y) const noexcept {
-    if (player_slot >= player_count_ || x >= map_w_ || y >= map_h_) {
-        return 0u;
-    }
-    return players_[player_slot].influence_aura[static_cast<size_t>(y) * static_cast<size_t>(map_w_) +
-                                                static_cast<size_t>(x)];
-}
 
 int32_t World::market_price_gold(uint8_t resource_idx) const noexcept {
     const uint8_t idx = (resource_idx == RES_STONE) ? 2u : resource_idx;
@@ -358,8 +291,11 @@ bool World::is_entity_visible_to(PlayerSlot viewer, const Entity& target) const 
     if (target.in_stealth) {
         if (fs == 2u) return true;
         if (target.stealth_revealed_until_tick > tick_) {
-            // Build team VisionSources check for unstealth reveal within LOS
-            std::vector<VisionSource> sources;
+            const uint8_t tm = players_[viewer].team;
+            if (los_cache_valid_ && tm < AOA_MAX_PLAYERS) {
+                return is_tile_in_unstealth_los(map_w_, map_h_, tiles_, team_vision_sources_[tm], tx, ty);
+            }
+            vis_check_scratch_.clear();
             for (const Entity& e : entities_) {
                 if (!e.alive || e.garrisoned_in_id != 0u) continue;
                 if (!is_ally_or_self(viewer, e.owner_slot)) continue;
@@ -375,9 +311,9 @@ bool World::is_entity_visible_to(PlayerSlot viewer, const Entity& target) const 
                     const BuildingDef* bd = ruleset_.find_building(e.def_idx);
                     vs.radius = bd ? bd->los_radius : 6u;
                 }
-                sources.push_back(vs);
+                vis_check_scratch_.push_back(vs);
             }
-            return is_tile_in_unstealth_los(map_w_, map_h_, tiles_, sources, tx, ty);
+            return is_tile_in_unstealth_los(map_w_, map_h_, tiles_, vis_check_scratch_, tx, ty);
         }
         return false;
     }
@@ -435,7 +371,12 @@ Entity& World::spawn_entity(EntityKind kind,
             }
         }
     }
+    if (e.id >= id_to_idx_.size()) {
+        id_to_idx_.resize(static_cast<size_t>(e.id) + 256u, -1);
+    }
+    id_to_idx_[e.id] = static_cast<int32_t>(entities_.size());
     entities_.push_back(std::move(e));
+    actor_slots_cache_valid_.fill(false);
     return entities_.back();
 }
 
@@ -649,9 +590,22 @@ bool World::find_nearest_passable_tile(uint16_t sx,
 }
 
 void World::update_los_all_players() {
-    // 1. Update in_stealth flag for every alive unit standing on stealth_forest
-    for (Entity& e : entities_) {
-        if (!e.alive || e.kind != EntityKind::Unit || e.garrisoned_in_id != 0u) {
+    los_cache_valid_ = false;
+    los_live_ent_indices_.clear();
+    los_live_ent_indices_.reserve(entities_.size());
+
+    // 1. Update in_stealth flag for every alive unit standing on stealth_forest,
+    //    and collect live non-garrisoned player-owned entities for LOS/enemy tracking.
+    for (uint32_t idx = 0u; idx < static_cast<uint32_t>(entities_.size()); ++idx) {
+        Entity& e = entities_[idx];
+        if (!e.alive || e.garrisoned_in_id != 0u) {
+            e.in_stealth = false;
+            continue;
+        }
+        if (e.owner_slot < player_count_) {
+            los_live_ent_indices_.push_back(idx);
+        }
+        if (e.kind != EntityKind::Unit) {
             e.in_stealth = false;
             continue;
         }
@@ -666,22 +620,20 @@ void World::update_los_all_players() {
         e.in_stealth = tile(tx, ty).stealth_forest;
     }
 
-    // 2. Compute team-shared LOS per distinct team
-    std::vector<uint8_t> teams_done;
-    std::vector<uint8_t> team_vis;
-    std::vector<VisionSource> sources;
+    // 2. Compute team-shared LOS per distinct team (with VisionSource deduplication & caching)
+    los_teams_done_.clear();
 
     for (uint32_t p = 0u; p < player_count_; ++p) {
         const uint8_t tm = players_[p].team;
-        if (std::find(teams_done.begin(), teams_done.end(), tm) != teams_done.end()) {
+        if (std::find(los_teams_done_.begin(), los_teams_done_.end(), tm) != los_teams_done_.end()) {
             continue;
         }
-        teams_done.push_back(tm);
-        sources.clear();
+        los_teams_done_.push_back(tm);
+        los_sources_scratch_.clear();
 
-        for (const Entity& e : entities_) {
-            if (!e.alive || e.garrisoned_in_id != 0u) continue;
-            if (e.owner_slot >= player_count_ || players_[e.owner_slot].team != tm) continue;
+        for (uint32_t idx : los_live_ent_indices_) {
+            const Entity& e = entities_[idx];
+            if (players_[e.owner_slot].team != tm) continue;
             if (e.kind == EntityKind::Building && !e.is_built) continue;
 
             VisionSource vs{};
@@ -706,28 +658,93 @@ void World::update_los_all_players() {
             } else {
                 continue;
             }
-            sources.push_back(vs);
+            los_sources_scratch_.push_back(vs);
         }
 
-        compute_team_los(map_w_, map_h_, tiles_, sources, team_vis);
+        // Sort & deduplicate identical (x, y, elevation, is_scout_or_tower, in_stealth_forest), keeping max radius
+        std::sort(los_sources_scratch_.begin(), los_sources_scratch_.end(),
+                  [](const VisionSource& a, const VisionSource& b) {
+                      if (a.y != b.y) return a.y < b.y;
+                      if (a.x != b.x) return a.x < b.x;
+                      if (a.elevation != b.elevation) return a.elevation < b.elevation;
+                      if (a.is_scout_or_tower != b.is_scout_or_tower) {
+                          return a.is_scout_or_tower < b.is_scout_or_tower;
+                      }
+                      if (a.in_stealth_forest != b.in_stealth_forest) {
+                          return a.in_stealth_forest < b.in_stealth_forest;
+                      }
+                      return a.radius > b.radius; // largest radius first!
+                  });
+        if (!los_sources_scratch_.empty()) {
+            size_t write = 1u;
+            for (size_t i = 1u; i < los_sources_scratch_.size(); ++i) {
+                const VisionSource& prev = los_sources_scratch_[write - 1u];
+                const VisionSource& cur = los_sources_scratch_[i];
+                if (cur.x == prev.x && cur.y == prev.y && cur.elevation == prev.elevation &&
+                    cur.is_scout_or_tower == prev.is_scout_or_tower &&
+                    cur.in_stealth_forest == prev.in_stealth_forest) {
+                    continue; // prev has >= cur.radius
+                }
+                los_sources_scratch_[write++] = cur;
+            }
+            los_sources_scratch_.resize(write);
+        }
+
+        team_vision_sources_[tm] = los_sources_scratch_;
+        if (prev_team_vis_[tm].size() != tiles_.size() ||
+            team_vision_sources_[tm] != prev_team_vision_sources_[tm]) {
+            compute_team_los_cached(map_w_, map_h_, tiles_, team_vision_sources_[tm],
+                                    los_stamp_cache_, prev_team_vis_[tm]);
+            prev_team_vision_sources_[tm] = team_vision_sources_[tm];
+        }
+        const std::vector<uint8_t>& team_vis = prev_team_vis_[tm];
 
         // Apply team_vis to all players on team `tm`
         for (uint32_t q = 0u; q < player_count_; ++q) {
             if (players_[q].team != tm) continue;
             PlayerState& ps = players_[q];
-            for (size_t i = 0u; i < team_vis.size(); ++i) {
-                if (team_vis[i] != 0u) {
-                    ps.fog_state[i] = 2u;
-                } else if (ps.fog_state[i] == 2u) {
-                    ps.fog_state[i] = 1u;
-                }
+            uint8_t* fog_ptr = ps.fog_state.data();
+            const uint8_t* vis_ptr = team_vis.data();
+            const size_t n_tiles = team_vis.size();
+            for (size_t i = 0u; i < n_tiles; ++i) {
+                const uint8_t v = vis_ptr[i];
+                const uint8_t old = fog_ptr[i];
+                const uint8_t explored = static_cast<uint8_t>((old | (old >> 1u)) & 1u);
+                fog_ptr[i] = static_cast<uint8_t>((v << 1u) | (static_cast<uint8_t>(v ^ 1u) & explored));
             }
 
             // Update last_seen_enemy_tick and fog_buildings
-            for (const Entity& cand : entities_) {
-                if (!cand.alive || cand.garrisoned_in_id != 0u) continue;
-                if (!is_enemy(static_cast<PlayerSlot>(q), cand.owner_slot)) continue;
-                if (!is_entity_visible_to(static_cast<PlayerSlot>(q), cand)) continue;
+            for (uint32_t idx : los_live_ent_indices_) {
+                const Entity& cand = entities_[idx];
+                if (players_[cand.owner_slot].team == tm) continue;
+                // Inline fast visibility check (cache is valid for team `tm`!)
+                bool visible = false;
+                if (cand.kind == EntityKind::Building) {
+                    for (uint8_t dy = 0u; dy < cand.footprint_h && !visible; ++dy) {
+                        for (uint8_t dx = 0u; dx < cand.footprint_w; ++dx) {
+                            if (fog_state(static_cast<uint8_t>(q),
+                                          static_cast<uint16_t>(cand.tile_x + dx),
+                                          static_cast<uint16_t>(cand.tile_y + dy)) == 2u) {
+                                visible = true;
+                                break;
+                            }
+                        }
+                    }
+                } else {
+                    const uint16_t cx = static_cast<uint16_t>(std::max<int32_t>(0, std::min<int32_t>(map_w_ - 1, cand.x.floor_int())));
+                    const uint16_t cy = static_cast<uint16_t>(std::max<int32_t>(0, std::min<int32_t>(map_h_ - 1, cand.y.floor_int())));
+                    const uint8_t fs = fog_ptr[static_cast<size_t>(cy) * static_cast<size_t>(map_w_) +
+                                               static_cast<size_t>(cx)];
+                    if (!cand.in_stealth) {
+                        visible = (fs == 2u);
+                    } else if (fs == 2u) {
+                        visible = true;
+                    } else if (cand.stealth_revealed_until_tick > tick_) {
+                        visible = is_tile_in_unstealth_los(map_w_, map_h_, tiles_,
+                                                           team_vision_sources_[tm], cx, cy);
+                    }
+                }
+                if (!visible) continue;
 
                 const uint16_t ex = static_cast<uint16_t>(std::max<int32_t>(0, std::min<int32_t>(map_w_ - 1, cand.x.floor_int())));
                 const uint16_t ey = static_cast<uint16_t>(std::max<int32_t>(0, std::min<int32_t>(map_h_ - 1, cand.y.floor_int())));
@@ -778,23 +795,36 @@ void World::update_los_all_players() {
                 ps.fog_buildings.end());
         }
     }
+    los_cache_valid_ = true;
 }
 
 void World::compute_actor_entity_slots(uint8_t viewer_slot,
                                        uint32_t out_entity_ids[AOA_MAX_ENTITIES]) const noexcept {
+    if (viewer_slot >= player_count_) {
+        for (uint32_t i = 0u; i < AOA_MAX_ENTITIES; ++i) {
+            out_entity_ids[i] = 0u;
+        }
+        return;
+    }
+    if (actor_slots_cache_valid_[viewer_slot]) {
+        std::memcpy(out_entity_ids, actor_slots_cache_[viewer_slot].data(),
+                    AOA_MAX_ENTITIES * sizeof(uint32_t));
+        return;
+    }
     for (uint32_t i = 0u; i < AOA_MAX_ENTITIES; ++i) {
         out_entity_ids[i] = 0u;
     }
-    if (viewer_slot >= player_count_) {
-        return;
-    }
 
-    struct SlotCand {
-        uint8_t tier;
-        uint32_t id;
-    };
-    std::vector<SlotCand> cands;
-    cands.reserve(entities_.size());
+    slot_cands_scratch_.clear();
+    slot_cands_scratch_.reserve(entities_.size());
+
+    slot_own_units_scratch_.clear();
+    for (uint32_t idx = 0u; idx < static_cast<uint32_t>(entities_.size()); ++idx) {
+        const Entity& own = entities_[idx];
+        if (own.alive && own.owner_slot == viewer_slot && own.kind == EntityKind::Unit) {
+            slot_own_units_scratch_.push_back(idx);
+        }
+    }
 
     const uint64_t near_enemy_r2 = static_cast<uint64_t>(8 * Fixed32::kScale) * static_cast<uint64_t>(8 * Fixed32::kScale);
 
@@ -867,9 +897,9 @@ void World::compute_actor_entity_slots(uint8_t viewer_slot,
                 tier = 3u;
             } else {
                 bool near_own = false;
-                for (const Entity& own : entities_) {
-                    if (own.alive && own.owner_slot == viewer_slot && own.kind == EntityKind::Unit &&
-                        detail::dist2_raw_pts(own.x, own.y, e.x, e.y) <= near_enemy_r2) {
+                for (uint32_t oidx : slot_own_units_scratch_) {
+                    const Entity& own = entities_[oidx];
+                    if (detail::dist2_raw_pts(own.x, own.y, e.x, e.y) <= near_enemy_r2) {
                         near_own = true;
                         break;
                     }
@@ -878,19 +908,28 @@ void World::compute_actor_entity_slots(uint8_t viewer_slot,
             }
         }
 
-        cands.push_back(SlotCand{tier, e.id});
+        slot_cands_scratch_.push_back(SlotCand{tier, e.id});
     }
 
-    std::sort(cands.begin(), cands.end(),
-              [](const SlotCand& a, const SlotCand& b) {
-                  if (a.tier != b.tier) return a.tier < b.tier;
-                  return a.id < b.id;
-              });
+    auto cmp = [](const SlotCand& a, const SlotCand& b) {
+        if (a.tier != b.tier) return a.tier < b.tier;
+        return a.id < b.id;
+    };
+    const size_t limit = std::min<size_t>(AOA_MAX_ENTITIES, slot_cands_scratch_.size());
+    if (slot_cands_scratch_.size() > AOA_MAX_ENTITIES) {
+        std::partial_sort(slot_cands_scratch_.begin(),
+                          slot_cands_scratch_.begin() + AOA_MAX_ENTITIES,
+                          slot_cands_scratch_.end(), cmp);
+    } else {
+        std::sort(slot_cands_scratch_.begin(), slot_cands_scratch_.end(), cmp);
+    }
 
-    const size_t limit = std::min<size_t>(AOA_MAX_ENTITIES, cands.size());
     for (size_t i = 0u; i < limit; ++i) {
-        out_entity_ids[i] = cands[i].id;
+        out_entity_ids[i] = slot_cands_scratch_[i].id;
     }
+    std::memcpy(actor_slots_cache_[viewer_slot].data(), out_entity_ids,
+                AOA_MAX_ENTITIES * sizeof(uint32_t));
+    actor_slots_cache_valid_[viewer_slot] = true;
 }
 
 void World::query_entities_in_area(uint8_t player_slot,
@@ -993,7 +1032,7 @@ void World::execute_command(const SimCommand& cmd) {
     const PlayerSlot p = cmd.player_slot;
     bool accepted = true;
 
-    std::vector<EntityID> sel;
+    std::vector<EntityID>& sel = sel_scratch_;
     resolve_selection(cmd, sel);
 
     const uint16_t clamped_x = std::min<uint16_t>(cmd.target_tile_x, static_cast<uint16_t>(map_w_ - 1u));
@@ -1708,10 +1747,21 @@ void World::step_gaia_and_deaths() {
     }
 
     if (any_dead) {
+        for (const Entity& e : entities_) {
+            if (!e.alive && e.id < id_to_idx_.size()) {
+                id_to_idx_[e.id] = -1;
+            }
+        }
         entities_.erase(
             std::remove_if(entities_.begin(), entities_.end(),
                            [](const Entity& e) { return !e.alive; }),
             entities_.end());
+        for (size_t idx = 0u; idx < entities_.size(); ++idx) {
+            const uint32_t eid = entities_[idx].id;
+            if (eid < id_to_idx_.size()) {
+                id_to_idx_[eid] = static_cast<int32_t>(idx);
+            }
+        }
         for (uint32_t p = 0u; p < player_count_; ++p) {
             if (pop_dirty[p]) {
                 recompute_pop_cap(static_cast<PlayerSlot>(p));
@@ -1882,14 +1932,15 @@ void World::check_victory() {
 }
 
 AoaStatus World::step_tick() {
+    los_cache_valid_ = false;
+    actor_slots_cache_valid_.fill(false);
     if (game_over_) {
         ++tick_;
         return AOA_OK;
     }
 
-    std::vector<SimCommand> cmds;
-    command_queue_.pop_due_commands(tick_, cmds);
-    for (const SimCommand& cmd : cmds) {
+    command_queue_.pop_due_commands(tick_, cmds_scratch_);
+    for (const SimCommand& cmd : cmds_scratch_) {
         execute_command(cmd);
     }
 

@@ -247,15 +247,15 @@ void World::step_economy_and_production() {
     }
 
     // 2. Snapshot building IDs so spawning units doesn't invalidate loops
-    std::vector<EntityID> building_ids;
-    building_ids.reserve(entities_.size());
+    bldg_ids_scratch_.clear();
+    bldg_ids_scratch_.reserve(entities_.size());
     for (const Entity& e : entities_) {
         if (e.alive && e.kind == EntityKind::Building) {
-            building_ids.push_back(e.id);
+            bldg_ids_scratch_.push_back(e.id);
         }
     }
 
-    for (EntityID bid : building_ids) {
+    for (EntityID bid : bldg_ids_scratch_) {
         Entity* b = find_entity_mut(bid);
         if (!b || !b->alive || !b->is_built) continue;
         const PlayerSlot p = b->owner_slot;
@@ -397,11 +397,11 @@ void World::step_economy_and_production() {
     }
 
     // 3. Unit economy ticks (Build, Repair, Gather, DropOff, Pro Scouts, Trade)
-    std::vector<EntityID> unit_ids;
-    unit_ids.reserve(entities_.size());
+    unit_ids_scratch_.clear();
+    unit_ids_scratch_.reserve(entities_.size());
     for (const Entity& e : entities_) {
         if (e.alive && e.kind == EntityKind::Unit && e.garrisoned_in_id == 0u) {
-            unit_ids.push_back(e.id);
+            unit_ids_scratch_.push_back(e.id);
         }
     }
 
@@ -409,7 +409,7 @@ void World::step_economy_and_production() {
     const uint64_t interact_r2 = static_cast<uint64_t>(interact_range.raw()) *
                                  static_cast<uint64_t>(interact_range.raw());
 
-    for (EntityID uid : unit_ids) {
+    for (EntityID uid : unit_ids_scratch_) {
         Entity* u = find_entity_mut(uid);
         if (!u || !u->alive || u->garrisoned_in_id != 0u) continue;
         const PlayerSlot p = u->owner_slot;
@@ -423,7 +423,10 @@ void World::step_economy_and_production() {
                 const UnitDef* u_def = ruleset_.find_unit(u->def_idx);
                 EntityID next_bp = 0u;
                 uint64_t best_d2 = static_cast<uint64_t>(3 * Fixed32::kScale) * static_cast<uint64_t>(3 * Fixed32::kScale);
-                for (const Entity& cand : entities_) {
+                for (EntityID cbid : bldg_ids_scratch_) {
+                    const Entity* cp = find_entity(cbid);
+                    if (!cp) continue;
+                    const Entity& cand = *cp;
                     if (cand.alive && cand.owner_slot == p && cand.kind == EntityKind::Building && !cand.is_built) {
                         const BuildingDef* obdef = ruleset_.find_building(cand.def_idx);
                         const bool other_field_siege = (obdef != nullptr && obdef->spawns_unit_slot != 255u);
@@ -432,7 +435,7 @@ void World::step_economy_and_production() {
                                                   : (u->def_idx == 0u);
                         if (!eligible) continue;
                         const uint64_t d2 = detail::dist2_to_entity_edge_raw(u->x, u->y, cand);
-                        if (d2 <= best_d2) {
+                        if (d2 < best_d2 || (d2 == best_d2 && cand.id > next_bp)) {
                             best_d2 = d2;
                             next_bp = cand.id;
                         }
@@ -693,7 +696,10 @@ void World::step_economy_and_production() {
             auto start_dropoff = [&](uint8_t rtype) {
                 EntityID best_drop = 0u;
                 uint64_t best_d2 = UINT64_MAX;
-                for (const Entity& cand : entities_) {
+                for (EntityID cbid : bldg_ids_scratch_) {
+                    const Entity* cp = find_entity(cbid);
+                    if (!cp) continue;
+                    const Entity& cand = *cp;
                     if (!cand.alive || cand.owner_slot != p || cand.kind != EntityKind::Building || !cand.is_built) {
                         continue;
                     }

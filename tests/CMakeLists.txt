@@ -8,6 +8,19 @@ target_link_libraries(test_capi_no_priv_c99 PRIVATE aoa_capi aoa_warnings aoa_sa
 add_executable(test_capi_cpp test_capi_cpp.cpp)
 target_link_libraries(test_capi_cpp PRIVATE aoa_capi aoa_math aoa_warnings aoa_sanitizers)
 
+add_executable(test_capi_no_priv_cpp test_capi_no_priv_cpp.cpp)
+target_compile_definitions(test_capi_no_priv_cpp PRIVATE AOA_NO_PRIVILEGED)
+target_link_libraries(test_capi_no_priv_cpp PRIVATE aoa_capi aoa_math aoa_warnings aoa_sanitizers)
+
+add_executable(test_capi_obs_fow test_capi_obs_fow.cpp)
+target_link_libraries(test_capi_obs_fow PRIVATE aoa_capi aoa_math aoa_warnings aoa_sanitizers)
+
+add_executable(test_capi_masks_replay test_capi_masks_replay.cpp)
+target_compile_definitions(test_capi_masks_replay PRIVATE
+    AOA_TEST_TMP_DIR="${CMAKE_CURRENT_BINARY_DIR}"
+)
+target_link_libraries(test_capi_masks_replay PRIVATE aoa_capi aoa_math aoa_warnings aoa_sanitizers)
+
 add_executable(test_math test_math.cpp)
 target_link_libraries(test_math PRIVATE aoa_math aoa_warnings aoa_sanitizers)
 
@@ -34,9 +47,16 @@ target_compile_definitions(test_replay PRIVATE
 )
 target_link_libraries(test_replay PRIVATE aoa_replay aoa_sim aoa_nav aoa_math aoa_warnings aoa_sanitizers)
 
-add_test(NAME test_capi_c99 COMMAND test_capi_c99)
-add_test(NAME test_capi_no_priv_c99 COMMAND test_capi_no_priv_c99)
-add_test(NAME test_capi_cpp COMMAND test_capi_cpp)
+add_test(NAME test_capi_c99 COMMAND test_capi_c99 WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+add_test(NAME test_capi_no_priv_c99 COMMAND test_capi_no_priv_c99 WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+add_test(NAME test_capi_cpp COMMAND test_capi_cpp WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+add_test(NAME test_capi_no_priv_cpp COMMAND test_capi_no_priv_cpp WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+add_test(NAME test_capi_obs_fow COMMAND test_capi_obs_fow)
+add_test(NAME test_capi_masks_replay COMMAND test_capi_masks_replay WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+add_test(
+    NAME test_skirmish_bench_smoke
+    COMMAND $<TARGET_FILE:aoa_skirmish_bench> --ticks 400 --verify-determinism
+)
 add_test(NAME test_math COMMAND test_math)
 add_test(
     NAME determinism_check

@@ -7,10 +7,35 @@
 namespace aoa {
 namespace nav {
 
+struct SteeringDetail;
+
 namespace {
 
 using aoa::math::Fixed32;
 using aoa::math::isqrt64;
+
+inline uint32_t fast_isqrt64(uint64_t n) noexcept {
+    if (n == 0ULL) {
+        return 0u;
+    }
+#if defined(__GNUC__) || defined(__clang__)
+    const int ms_pair = (63 - __builtin_clzll(n)) >> 1;
+#else
+    const int ms_pair = 31;
+#endif
+    uint64_t rem = 0;
+    uint64_t root = 0;
+    for (int i = ms_pair; i >= 0; --i) {
+        rem = (rem << 2) | ((n >> (i * 2)) & 3ULL);
+        const uint64_t trial = (root << 2) | 1ULL;
+        root <<= 1;
+        if (rem >= trial) {
+            rem -= trial;
+            root |= 1ULL;
+        }
+    }
+    return static_cast<uint32_t>(root);
+}
 
 int32_t clamp_i32(int32_t v, int32_t lo, int32_t hi) noexcept {
     if (v < lo) {
@@ -115,13 +140,16 @@ void clamp_against_impassable_edges(const NavGrid& grid,
     if (io_new_y > max_y_bound) { io_new_y = max_y_bound; }
 
     // Prevent entering an impassable tile; allow sliding along passable axis.
-    if (!pos_is_passable(grid, io_new_x, io_new_y, layer, gate_mask)) {
+    bool cur_passable = pos_is_passable(grid, io_new_x, io_new_y, layer, gate_mask);
+    if (!cur_passable) {
         const bool x_ok = pos_is_passable(grid, io_new_x, cur_y, layer, gate_mask);
         const bool y_ok = pos_is_passable(grid, cur_x, io_new_y, layer, gate_mask);
         if (x_ok && !y_ok) {
             io_new_y = cur_y;
+            cur_passable = true;
         } else if (y_ok && !x_ok) {
             io_new_x = cur_x;
+            cur_passable = true;
         } else if (x_ok && y_ok) {
             const int64_t dx_abs = static_cast<int64_t>((io_new_x - cur_x).abs().raw());
             const int64_t dy_abs = static_cast<int64_t>((io_new_y - cur_y).abs().raw());
@@ -130,13 +158,15 @@ void clamp_against_impassable_edges(const NavGrid& grid,
             } else {
                 io_new_x = cur_x;
             }
+            cur_passable = true;
         } else {
             io_new_x = cur_x;
             io_new_y = cur_y;
+            cur_passable = pos_is_passable(grid, io_new_x, io_new_y, layer, gate_mask);
         }
     }
 
-    if (!pos_is_passable(grid, io_new_x, io_new_y, layer, gate_mask)) {
+    if (!cur_passable) {
         return;
     }
 
@@ -190,14 +220,17 @@ void clamp_against_impassable_edges(const NavGrid& grid,
         const int64_t cdx = static_cast<int64_t>(io_new_x.raw()) - static_cast<int64_t>(vx.raw());
         const int64_t cdy = static_cast<int64_t>(io_new_y.raw()) - static_cast<int64_t>(vy.raw());
         const uint64_t cdist2 = static_cast<uint64_t>(cdx * cdx) + static_cast<uint64_t>(cdy * cdy);
-        const int64_t cdist = static_cast<int64_t>(isqrt64(cdist2));
         const int64_t er_raw = static_cast<int64_t>(eff_r.raw());
-        if (cdist < er_raw && cdist > 0) {
-            const int64_t push = er_raw - cdist;
-            io_new_x = Fixed32::from_raw(Fixed32::saturate_i32(
-                static_cast<int64_t>(io_new_x.raw()) + (cdx * push) / cdist));
-            io_new_y = Fixed32::from_raw(Fixed32::saturate_i32(
-                static_cast<int64_t>(io_new_y.raw()) + (cdy * push) / cdist));
+        const uint64_t er2 = static_cast<uint64_t>(er_raw) * static_cast<uint64_t>(er_raw);
+        if (cdist2 > 0ULL && cdist2 < er2) {
+            const int64_t cdist = static_cast<int64_t>(fast_isqrt64(cdist2));
+            if (cdist < er_raw && cdist > 0) {
+                const int64_t push = er_raw - cdist;
+                io_new_x = Fixed32::from_raw(Fixed32::saturate_i32(
+                    static_cast<int64_t>(io_new_x.raw()) + (cdx * push) / cdist));
+                io_new_y = Fixed32::from_raw(Fixed32::saturate_i32(
+                    static_cast<int64_t>(io_new_y.raw()) + (cdy * push) / cdist));
+            }
         }
     }
 }
@@ -205,7 +238,9 @@ void clamp_against_impassable_edges(const NavGrid& grid,
 } // namespace
 
 SpatialHashGrid::SpatialHashGrid() {
-    cell_heads_.assign(kNumCells, -1);
+    cell_counts_.assign(kNumCells, 0u);
+    cell_starts_.assign(kNumCells + 1u, 0u);
+    cell_write_.assign(kNumCells, 0u);
 }
 
 void SpatialHashGrid::clear(uint16_t map_w, uint16_t map_h) {
@@ -214,8 +249,10 @@ void SpatialHashGrid::clear(uint16_t map_w, uint16_t map_h) {
     grid_w_ = static_cast<uint16_t>((map_w_ + kCellSize - 1u) / kCellSize);
     grid_h_ = static_cast<uint16_t>((map_h_ + kCellSize - 1u) / kCellSize);
     max_radius_ = Fixed32::zero();
-    std::fill(cell_heads_.begin(), cell_heads_.end(), -1);
-    next_in_cell_.clear();
+    const size_t active_cells = static_cast<size_t>(grid_w_) * static_cast<size_t>(grid_h_);
+    std::fill_n(cell_counts_.begin(), active_cells, 0u);
+    std::fill_n(cell_starts_.begin(), active_cells + 1u, 0u);
+    cell_agents_.clear();
 }
 
 void SpatialHashGrid::rebuild(uint16_t map_w, uint16_t map_h, const std::vector<NavAgent>& agents) {
@@ -224,43 +261,51 @@ void SpatialHashGrid::rebuild(uint16_t map_w, uint16_t map_h, const std::vector<
         return;
     }
 
-    next_in_cell_.assign(agents.size(), -1);
+    const size_t n = agents.size();
+    const size_t active_cells = static_cast<size_t>(grid_w_) * static_cast<size_t>(grid_h_);
+    agent_cell_.resize(n);
+    cell_agents_.resize(n);
 
-    std::vector<uint32_t> order(agents.size());
-    for (size_t i = 0; i < agents.size(); ++i) {
-        order[i] = static_cast<uint32_t>(i);
-        if (agents[i].radius > max_radius_) {
-            max_radius_ = agents[i].radius;
+    for (size_t i = 0; i < n; ++i) {
+        const NavAgent& a = agents[i];
+        if (a.radius > max_radius_) {
+            max_radius_ = a.radius;
         }
-    }
-
-    // Sort descending by entity_id so head-insertion produces ascending EntityID list order.
-    std::sort(order.begin(), order.end(),
-              [&agents](uint32_t a, uint32_t b) {
-                  if (agents[a].entity_id != agents[b].entity_id) {
-                      return agents[a].entity_id > agents[b].entity_id;
-                  }
-                  return a > b;
-              });
-
-    for (uint32_t idx : order) {
-        const NavAgent& a = agents[idx];
         const int32_t tx = clamp_i32(a.x.floor_int(), 0, static_cast<int32_t>(map_w_) - 1);
         const int32_t ty = clamp_i32(a.y.floor_int(), 0, static_cast<int32_t>(map_h_) - 1);
         const uint16_t cx = static_cast<uint16_t>(tx) / kCellSize;
         const uint16_t cy = static_cast<uint16_t>(ty) / kCellSize;
         const uint32_t cell = static_cast<uint32_t>(cy) * static_cast<uint32_t>(grid_w_) +
                               static_cast<uint32_t>(cx);
-        next_in_cell_[idx] = cell_heads_[cell];
-        cell_heads_[cell] = static_cast<int32_t>(idx);
+        agent_cell_[i] = cell;
+        ++cell_counts_[cell];
+    }
+
+    uint32_t running = 0u;
+    for (size_t c = 0; c < active_cells; ++c) {
+        cell_starts_[c] = running;
+        cell_write_[c] = running;
+        running += cell_counts_[c];
+    }
+    cell_starts_[active_cells] = running;
+
+    for (size_t i = 0; i < n; ++i) {
+        const NavAgent& a = agents[i];
+        const uint32_t pos = cell_write_[agent_cell_[i]]++;
+        PackedAgent& p = cell_agents_[pos];
+        p.x_raw = a.x.raw();
+        p.y_raw = a.y.raw();
+        p.rad_raw = a.radius.raw();
+        p.entity_id = a.entity_id;
+        p.agent_idx = static_cast<uint32_t>(i);
+        p.layer = a.layer;
     }
 }
 
-void SpatialHashGrid::query_neighbors(Fixed32 cx,
-                                      Fixed32 cy,
-                                      Fixed32 search_radius,
-                                      const std::vector<NavAgent>& agents,
-                                      std::vector<uint32_t>& out_agent_indices) const {
+void SpatialHashGrid::query_neighbors_unsorted(Fixed32 cx,
+                                               Fixed32 cy,
+                                               Fixed32 search_radius,
+                                               std::vector<uint32_t>& out_agent_indices) const {
     out_agent_indices.clear();
     if (grid_w_ == 0 || grid_h_ == 0 || map_w_ == 0 || map_h_ == 0) {
         return;
@@ -279,15 +324,22 @@ void SpatialHashGrid::query_neighbors(Fixed32 cx,
     for (uint16_t gy = min_cy; gy <= max_cy; ++gy) {
         const uint32_t row_off = static_cast<uint32_t>(gy) * static_cast<uint32_t>(grid_w_);
         for (uint16_t gx = min_cx; gx <= max_cx; ++gx) {
-            int32_t cur = cell_heads_[row_off + static_cast<uint32_t>(gx)];
-            while (cur >= 0) {
-                const uint32_t ucur = static_cast<uint32_t>(cur);
-                out_agent_indices.push_back(ucur);
-                cur = next_in_cell_[ucur];
+            const uint32_t cell = row_off + static_cast<uint32_t>(gx);
+            const uint32_t beg = cell_starts_[cell];
+            const uint32_t end = cell_starts_[cell + 1u];
+            for (uint32_t k = beg; k < end; ++k) {
+                out_agent_indices.push_back(cell_agents_[k].agent_idx);
             }
         }
     }
+}
 
+void SpatialHashGrid::query_neighbors(Fixed32 cx,
+                                      Fixed32 cy,
+                                      Fixed32 search_radius,
+                                      const std::vector<NavAgent>& agents,
+                                      std::vector<uint32_t>& out_agent_indices) const {
+    query_neighbors_unsorted(cx, cy, search_radius, out_agent_indices);
     std::sort(out_agent_indices.begin(), out_agent_indices.end(),
               [&agents](uint32_t a, uint32_t b) {
                   if (agents[a].entity_id != agents[b].entity_id) {
@@ -309,13 +361,19 @@ uint16_t SpatialHashGrid::grid_h() const noexcept {
     return grid_h_;
 }
 
-SteerOutput compute_agent_steering(const NavGrid& grid,
-                                   FlowFieldCache& flow_cache,
-                                   const SpatialHashGrid& spatial_hash,
-                                   const std::vector<NavAgent>& agents,
-                                   size_t agent_index,
-                                   uint32_t current_tick,
-                                   uint32_t tick_hz) {
+namespace {
+
+} // namespace
+
+struct SteeringDetail {
+static SteerOutput compute_agent_steering_impl(const NavGrid& grid,
+                                        FlowFieldCache& flow_cache,
+                                        const SpatialHashGrid& spatial_hash,
+                                        const std::vector<NavAgent>& agents,
+                                        size_t agent_index,
+                                        uint32_t current_tick,
+                                        uint32_t tick_hz,
+                                        std::vector<uint32_t>& neighbor_scratch) {
     SteerOutput out{};
     if (agent_index >= agents.size()) {
         return out;
@@ -347,14 +405,15 @@ SteerOutput compute_agent_steering(const NavGrid& grid,
     const int64_t gdy_raw = static_cast<int64_t>(goal_cy.raw()) - static_cast<int64_t>(agent.y.raw());
     const uint64_t gdist2_raw = static_cast<uint64_t>(gdx_raw * gdx_raw) +
                                 static_cast<uint64_t>(gdy_raw * gdy_raw);
-    const int64_t gdist_raw = static_cast<int64_t>(isqrt64(gdist2_raw));
-    const int64_t kThreeTilesRaw = static_cast<int64_t>(3) * static_cast<int64_t>(Fixed32::kScale);
+    constexpr int64_t kThreeTilesRaw = static_cast<int64_t>(3) * static_cast<int64_t>(Fixed32::kScale);
+    constexpr uint64_t kThreeTilesLim2 =
+        static_cast<uint64_t>(kThreeTilesRaw + 1) * static_cast<uint64_t>(kThreeTilesRaw + 1);
 
     int64_t desired_dx_raw = 0;
     int64_t desired_dy_raw = 0;
     bool direct_local_mode = false;
 
-    if (agent.layer == agent.goal_layer && gdist_raw <= kThreeTilesRaw) {
+    if (agent.layer == agent.goal_layer && gdist2_raw < kThreeTilesLim2) {
         const Fixed32 form_tx = goal_cx + agent.form_offset_x;
         const Fixed32 form_ty = goal_cy + agent.form_offset_y;
         if (pos_is_passable(grid, form_tx, form_ty, agent.layer, agent.gate_owner_mask) &&
@@ -383,7 +442,7 @@ SteerOutput compute_agent_steering(const NavGrid& grid,
             const int64_t pdx = static_cast<int64_t>(dst_cx.raw()) - static_cast<int64_t>(agent.x.raw());
             const int64_t pdy = static_cast<int64_t>(dst_cy.raw()) - static_cast<int64_t>(agent.y.raw());
             const uint64_t pd2 = static_cast<uint64_t>(pdx * pdx) + static_cast<uint64_t>(pdy * pdy);
-            const int64_t pdist = static_cast<int64_t>(isqrt64(pd2));
+            const int64_t pdist = static_cast<int64_t>(fast_isqrt64(pd2));
             if (pdist > 0) {
                 if (pdist <= max_step_raw) {
                     out.vx = Fixed32::from_raw(Fixed32::saturate_i32(pdx));
@@ -414,7 +473,7 @@ SteerOutput compute_agent_steering(const NavGrid& grid,
 
     const uint64_t desired_d2 = static_cast<uint64_t>(desired_dx_raw * desired_dx_raw) +
                                 static_cast<uint64_t>(desired_dy_raw * desired_dy_raw);
-    const int64_t desired_dist_raw = static_cast<int64_t>(isqrt64(desired_d2));
+    const int64_t desired_dist_raw = (desired_d2 == 0ULL) ? 0 : static_cast<int64_t>(fast_isqrt64(desired_d2));
 
     int64_t dir_x_raw = 0;
     int64_t dir_y_raw = 0;
@@ -430,67 +489,108 @@ SteerOutput compute_agent_steering(const NavGrid& grid,
         }
     }
 
-    // Query spatial neighbors on the same NavLayer.
+    // Query spatial neighbors on the same NavLayer (order-independent int64 sum + bool OR).
+    (void)neighbor_scratch;
     const Fixed32 max_r = (spatial_hash.max_agent_radius() > agent.radius)
                               ? spatial_hash.max_agent_radius()
                               : agent.radius;
     const Fixed32 search_radius = agent.radius + max_r + Fixed32::half();
-    std::vector<uint32_t> neighbors;
-    spatial_hash.query_neighbors(agent.x, agent.y, search_radius, agents, neighbors);
 
     int64_t sep_x_raw = 0;
     int64_t sep_y_raw = 0;
     bool blocked_by_lower_id = false;
 
-    for (uint32_t n_idx : neighbors) {
-        if (static_cast<size_t>(n_idx) == agent_index) {
-            continue;
-        }
-        const NavAgent& other = agents[n_idx];
-        if (other.layer != agent.layer) {
-            continue;
-        }
+    const bool agent_stall_ready = (desired_dist_raw > 0 && agent.stall_ticks >= 8u);
+    const int64_t agent_rad_raw = static_cast<int64_t>(agent.radius.raw());
+    const int64_t agent_x_raw = static_cast<int64_t>(agent.x.raw());
+    const int64_t agent_y_raw = static_cast<int64_t>(agent.y.raw());
 
-        const int64_t dx_raw = static_cast<int64_t>(agent.x.raw()) - static_cast<int64_t>(other.x.raw());
-        const int64_t dy_raw = static_cast<int64_t>(agent.y.raw()) - static_cast<int64_t>(other.y.raw());
-        const uint64_t dist2_raw = static_cast<uint64_t>(dx_raw * dx_raw) +
-                                   static_cast<uint64_t>(dy_raw * dy_raw);
-        const int64_t dist_raw = static_cast<int64_t>(isqrt64(dist2_raw));
-        const int64_t min_sep_raw = static_cast<int64_t>(agent.radius.raw()) +
-                                    static_cast<int64_t>(other.radius.raw());
+    const uint16_t sh_gw = spatial_hash.grid_w();
+    const uint16_t sh_gh = spatial_hash.grid_h();
+    if (sh_gw > 0u && sh_gh > 0u && !spatial_hash.cell_agents_.empty()) {
+        const int32_t min_tx = clamp_i32((agent.x - search_radius).floor_int(), 0, static_cast<int32_t>(w) - 1);
+        const int32_t max_tx = clamp_i32((agent.x + search_radius).floor_int(), 0, static_cast<int32_t>(w) - 1);
+        const int32_t min_ty = clamp_i32((agent.y - search_radius).floor_int(), 0, static_cast<int32_t>(h) - 1);
+        const int32_t max_ty = clamp_i32((agent.y + search_radius).floor_int(), 0, static_cast<int32_t>(h) - 1);
 
-        if (min_sep_raw > 0 && dist_raw < min_sep_raw) {
-            int64_t nx_raw = 0;
-            int64_t ny_raw = 0;
-            int64_t weight_raw = 0;
-            if (dist_raw == 0) {
-                nx_raw = (agent.entity_id < other.entity_id)
-                             ? -static_cast<int64_t>(Fixed32::kScale)
-                             : static_cast<int64_t>(Fixed32::kScale);
-                ny_raw = 0;
-                weight_raw = static_cast<int64_t>(Fixed32::kScale);
-            } else {
-                nx_raw = (dx_raw * static_cast<int64_t>(Fixed32::kScale)) / dist_raw;
-                ny_raw = (dy_raw * static_cast<int64_t>(Fixed32::kScale)) / dist_raw;
-                weight_raw = ((min_sep_raw - dist_raw) * static_cast<int64_t>(Fixed32::kScale)) / min_sep_raw;
-            }
-            sep_x_raw += (nx_raw * weight_raw) / static_cast<int64_t>(Fixed32::kScale);
-            sep_y_raw += (ny_raw * weight_raw) / static_cast<int64_t>(Fixed32::kScale);
-        }
+        const uint16_t min_cx = static_cast<uint16_t>(min_tx) / SpatialHashGrid::kCellSize;
+        const uint16_t max_cx = static_cast<uint16_t>(max_tx) / SpatialHashGrid::kCellSize;
+        const uint16_t min_cy = static_cast<uint16_t>(min_ty) / SpatialHashGrid::kCellSize;
+        const uint16_t max_cy = static_cast<uint16_t>(max_ty) / SpatialHashGrid::kCellSize;
 
-        // Check 8-tick stall EntityID yielding: lower EntityID has right-of-way in forward 60 deg cone.
-        if (desired_dist_raw > 0 && agent.stall_ticks >= 8u && other.entity_id < agent.entity_id) {
-            const int64_t block_range_raw = min_sep_raw + static_cast<int64_t>(Fixed32::kScale);
-            if (dist_raw <= block_range_raw) {
-                if (dist_raw == 0) {
-                    blocked_by_lower_id = true;
-                } else {
-                    const int64_t to_j_x = -dx_raw;
-                    const int64_t to_j_y = -dy_raw;
-                    const int64_t dot_raw = (to_j_x * dir_x_raw + to_j_y * dir_y_raw) /
-                                            static_cast<int64_t>(Fixed32::kScale);
-                    if (dot_raw >= 0 && dot_raw * 2 >= dist_raw) {
+        const uint32_t* starts_ptr = spatial_hash.cell_starts_.data();
+        const SpatialHashGrid::PackedAgent* pa_ptr = spatial_hash.cell_agents_.data();
+        const uint32_t self_idx = static_cast<uint32_t>(agent_index);
+
+        for (uint16_t gy = min_cy; gy <= max_cy; ++gy) {
+            const uint32_t row_off = static_cast<uint32_t>(gy) * static_cast<uint32_t>(sh_gw);
+            const uint32_t row_beg = starts_ptr[row_off + static_cast<uint32_t>(min_cx)];
+            const uint32_t row_end = starts_ptr[row_off + static_cast<uint32_t>(max_cx) + 1u];
+            for (uint32_t k = row_beg; k < row_end; ++k) {
+                const SpatialHashGrid::PackedAgent& other = pa_ptr[k];
+                if (other.agent_idx == self_idx || other.layer != agent.layer) {
+                    continue;
+                }
+
+                const int64_t dx_raw = agent_x_raw - static_cast<int64_t>(other.x_raw);
+                const int64_t dy_raw = agent_y_raw - static_cast<int64_t>(other.y_raw);
+                const int64_t min_sep_raw = agent_rad_raw + static_cast<int64_t>(other.rad_raw);
+                const bool check_stall = agent_stall_ready && (other.entity_id < agent.entity_id);
+                const int64_t block_range_raw = min_sep_raw + static_cast<int64_t>(Fixed32::kScale);
+                const int64_t max_r_raw = check_stall ? (block_range_raw + 1) : min_sep_raw;
+                if (max_r_raw <= 0) {
+                    continue;
+                }
+                if (dx_raw >= max_r_raw || dx_raw <= -max_r_raw ||
+                    dy_raw >= max_r_raw || dy_raw <= -max_r_raw) {
+                    continue;
+                }
+
+                const uint64_t dist2_raw = static_cast<uint64_t>(dx_raw * dx_raw) +
+                                           static_cast<uint64_t>(dy_raw * dy_raw);
+                const uint64_t min_sep_2 = (min_sep_raw > 0)
+                                               ? static_cast<uint64_t>(min_sep_raw) * static_cast<uint64_t>(min_sep_raw)
+                                               : 0ULL;
+                const uint64_t block_lim_2 = check_stall
+                                                 ? static_cast<uint64_t>(block_range_raw + 1) * static_cast<uint64_t>(block_range_raw + 1)
+                                                 : 0ULL;
+                if (dist2_raw >= min_sep_2 && (!check_stall || dist2_raw >= block_lim_2)) {
+                    continue;
+                }
+
+                const int64_t dist_raw = static_cast<int64_t>(fast_isqrt64(dist2_raw));
+
+                if (min_sep_raw > 0 && dist_raw < min_sep_raw) {
+                    int64_t nx_raw = 0;
+                    int64_t ny_raw = 0;
+                    int64_t weight_raw = 0;
+                    if (dist_raw == 0) {
+                        nx_raw = (agent.entity_id < other.entity_id)
+                                     ? -static_cast<int64_t>(Fixed32::kScale)
+                                     : static_cast<int64_t>(Fixed32::kScale);
+                        ny_raw = 0;
+                        weight_raw = static_cast<int64_t>(Fixed32::kScale);
+                    } else {
+                        nx_raw = (dx_raw * static_cast<int64_t>(Fixed32::kScale)) / dist_raw;
+                        ny_raw = (dy_raw * static_cast<int64_t>(Fixed32::kScale)) / dist_raw;
+                        weight_raw = ((min_sep_raw - dist_raw) * static_cast<int64_t>(Fixed32::kScale)) / min_sep_raw;
+                    }
+                    sep_x_raw += (nx_raw * weight_raw) / static_cast<int64_t>(Fixed32::kScale);
+                    sep_y_raw += (ny_raw * weight_raw) / static_cast<int64_t>(Fixed32::kScale);
+                }
+
+                // Check 8-tick stall EntityID yielding: lower EntityID has right-of-way in forward 60 deg cone.
+                if (check_stall && dist_raw <= block_range_raw) {
+                    if (dist_raw == 0) {
                         blocked_by_lower_id = true;
+                    } else {
+                        const int64_t to_j_x = -dx_raw;
+                        const int64_t to_j_y = -dy_raw;
+                        const int64_t dot_raw = (to_j_x * dir_x_raw + to_j_y * dir_y_raw) /
+                                                static_cast<int64_t>(Fixed32::kScale);
+                        if (dot_raw >= 0 && dot_raw * 2 >= dist_raw) {
+                            blocked_by_lower_id = true;
+                        }
                     }
                 }
             }
@@ -546,10 +646,14 @@ SteerOutput compute_agent_steering(const NavGrid& grid,
     int64_t vy_raw = des_vy_raw + sep_vy_raw;
 
     const uint64_t v2_raw = static_cast<uint64_t>(vx_raw * vx_raw) + static_cast<uint64_t>(vy_raw * vy_raw);
-    const int64_t vlen_raw = static_cast<int64_t>(isqrt64(v2_raw));
-    if (vlen_raw > max_step_raw && vlen_raw > 0) {
-        vx_raw = (vx_raw * max_step_raw) / vlen_raw;
-        vy_raw = (vy_raw * max_step_raw) / vlen_raw;
+    const uint64_t max_step_lim2 =
+        static_cast<uint64_t>(max_step_raw + 1) * static_cast<uint64_t>(max_step_raw + 1);
+    if (v2_raw >= max_step_lim2) {
+        const int64_t vlen_raw = static_cast<int64_t>(fast_isqrt64(v2_raw));
+        if (vlen_raw > max_step_raw && vlen_raw > 0) {
+            vx_raw = (vx_raw * max_step_raw) / vlen_raw;
+            vy_raw = (vy_raw * max_step_raw) / vlen_raw;
+        }
     }
 
     Fixed32 new_x = agent.x + Fixed32::from_raw(Fixed32::saturate_i32(vx_raw));
@@ -561,6 +665,19 @@ SteerOutput compute_agent_steering(const NavGrid& grid,
     out.vy = new_y - agent.y;
     return out;
 }
+}; // struct SteeringDetail
+
+SteerOutput compute_agent_steering(const NavGrid& grid,
+                                   FlowFieldCache& flow_cache,
+                                   const SpatialHashGrid& spatial_hash,
+                                   const std::vector<NavAgent>& agents,
+                                   size_t agent_index,
+                                   uint32_t current_tick,
+                                   uint32_t tick_hz) {
+    std::vector<uint32_t> scratch;
+    return SteeringDetail::compute_agent_steering_impl(grid, flow_cache, spatial_hash, agents,
+                                                       agent_index, current_tick, tick_hz, scratch);
+}
 
 void compute_all_steering(const NavGrid& grid,
                           FlowFieldCache& flow_cache,
@@ -571,9 +688,11 @@ void compute_all_steering(const NavGrid& grid,
                           uint32_t tick_hz) {
     spatial_hash.rebuild(grid.width(), grid.height(), agents);
     out_outputs.resize(agents.size());
+    spatial_hash.steer_scratch_.reserve(64u);
     for (size_t i = 0; i < agents.size(); ++i) {
-        out_outputs[i] = compute_agent_steering(grid, flow_cache, spatial_hash,
-                                                agents, i, current_tick, tick_hz);
+        out_outputs[i] = SteeringDetail::compute_agent_steering_impl(grid, flow_cache, spatial_hash,
+                                                                     agents, i, current_tick, tick_hz,
+                                                                     spatial_hash.steer_scratch_);
     }
 }
 

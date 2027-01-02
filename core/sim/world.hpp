@@ -30,13 +30,13 @@ public:
     void set_command_observer(ICommandObserver* observer) noexcept;
 
     aoa::math::Fixed32 tick_dt() const noexcept;
-    uint32_t tick() const noexcept;
-    uint64_t seed() const noexcept;
-    uint32_t player_count() const noexcept;
-    uint16_t map_w() const noexcept;
-    uint16_t map_h() const noexcept;
-    const Ruleset& ruleset() const noexcept;
-    uint64_t ruleset_hash() const noexcept;
+    uint32_t tick() const noexcept { return tick_; }
+    uint64_t seed() const noexcept { return seed_; }
+    uint32_t player_count() const noexcept { return player_count_; }
+    uint16_t map_w() const noexcept { return map_w_; }
+    uint16_t map_h() const noexcept { return map_h_; }
+    const Ruleset& ruleset() const noexcept { return ruleset_; }
+    uint64_t ruleset_hash() const noexcept { return ruleset_hash_; }
 
     AoaStatus submit_human_command(const AoaHumanCommand& cmd);
     AoaStatus submit_ai_action(const AoaAiAction& act, bool strict_stagger = false);
@@ -58,13 +58,42 @@ public:
                                 uint8_t area_radius_idx,
                                 std::vector<uint32_t>& out_ids) const;
 
-    const std::vector<Entity>& entities() const noexcept;
-    const Entity* find_entity(uint32_t entity_id) const noexcept;
-    const PlayerState& player(uint8_t slot) const noexcept;
-    const Tile& tile(uint16_t x, uint16_t y) const noexcept;
-    const aoa::nav::NavGrid& nav_grid() const noexcept;
-    uint8_t fog_state(uint8_t viewer_slot, uint16_t x, uint16_t y) const noexcept;
-    uint8_t influence_aura(uint8_t player_slot, uint16_t x, uint16_t y) const noexcept;
+    const std::vector<Entity>& entities() const noexcept { return entities_; }
+    const Entity* find_entity(uint32_t entity_id) const noexcept {
+        if (entity_id == 0u || entity_id >= id_to_idx_.size()) return nullptr;
+        const int32_t idx = id_to_idx_[entity_id];
+        return (idx >= 0) ? &entities_[static_cast<size_t>(idx)] : nullptr;
+    }
+    const PlayerState& player(uint8_t slot) const noexcept {
+        const uint8_t idx = (slot < AOA_MAX_PLAYERS) ? slot : 0u;
+        return players_[idx];
+    }
+    const Tile& tile(uint16_t x, uint16_t y) const noexcept {
+        if (x >= map_w_ || y >= map_h_) {
+            static const Tile kEmptyTile{};
+            return kEmptyTile;
+        }
+        return tiles_[static_cast<size_t>(y) * static_cast<size_t>(map_w_) + static_cast<size_t>(x)];
+    }
+    const std::vector<Tile>& tiles() const noexcept { return tiles_; }
+    const aoa::nav::NavGrid& nav_grid() const noexcept { return nav_grid_; }
+    uint8_t fog_state(uint8_t viewer_slot, uint16_t x, uint16_t y) const noexcept {
+        if (viewer_slot >= player_count_ || x >= map_w_ || y >= map_h_) {
+            return 0u;
+        }
+        return players_[viewer_slot].fog_state[static_cast<size_t>(y) * static_cast<size_t>(map_w_) +
+                                               static_cast<size_t>(x)];
+    }
+    uint8_t influence_aura(uint8_t player_slot, uint16_t x, uint16_t y) const noexcept {
+        if (player_slot >= player_count_ || x >= map_w_ || y >= map_h_) {
+            return 0u;
+        }
+        return players_[player_slot].influence_aura[static_cast<size_t>(y) * static_cast<size_t>(map_w_) +
+                                                    static_cast<size_t>(x)];
+    }
+    bool is_entity_visible_to_viewer(uint8_t viewer_slot, const Entity& target) const noexcept {
+        return is_entity_visible_to(viewer_slot, target);
+    }
     int32_t market_price_gold(uint8_t resource_idx) const noexcept;
     int32_t market_buy_price(uint8_t resource_idx) const noexcept;
     int32_t market_sell_price(uint8_t resource_idx) const noexcept;
@@ -74,9 +103,17 @@ private:
     World() = default;
 
     // Helpers shared across sim translation units
-    Entity* find_entity_mut(EntityID id) noexcept;
-    bool in_bounds(int32_t x, int32_t y) const noexcept;
-    Tile& tile_mut(uint16_t x, uint16_t y) noexcept;
+    Entity* find_entity_mut(EntityID id) noexcept {
+        if (id == 0u || id >= id_to_idx_.size()) return nullptr;
+        const int32_t idx = id_to_idx_[id];
+        return (idx >= 0) ? &entities_[static_cast<size_t>(idx)] : nullptr;
+    }
+    bool in_bounds(int32_t x, int32_t y) const noexcept {
+        return x >= 0 && y >= 0 && x < static_cast<int32_t>(map_w_) && y < static_cast<int32_t>(map_h_);
+    }
+    Tile& tile_mut(uint16_t x, uint16_t y) noexcept {
+        return tiles_[static_cast<size_t>(y) * static_cast<size_t>(map_w_) + static_cast<size_t>(x)];
+    }
     uint8_t player_ally_mask(PlayerSlot p) const noexcept;
     bool is_ally_or_self(PlayerSlot a, PlayerSlot b) const noexcept;
     bool is_enemy(PlayerSlot a, PlayerSlot b) const noexcept;
@@ -153,6 +190,9 @@ private:
     void step_gaia_and_deaths();
     void check_victory();
 
+    // Combat spatial grid helpers (sim_combat.cpp)
+    void rebuild_combat_grid();
+
     uint32_t tick_ = 0u;
     uint64_t seed_ = 0ULL;
     uint64_t ruleset_hash_ = 0ULL;
@@ -177,6 +217,47 @@ private:
     VictoryReason victory_reason_ = VictoryReason::None;
     int8_t sacred_hold_team_ = -1;
     uint32_t sacred_countdown_ticks_ = 0u;
+
+    // Non-hashed acceleration & reusable scratch state (excluded from state_hash())
+    struct SlotCand {
+        uint8_t tier = 0u;
+        uint32_t id = 0u;
+    };
+    struct CombatGridEntry {
+        uint32_t ent_idx = 0u;
+        int32_t next = -1;
+    };
+
+    std::vector<int32_t> id_to_idx_;
+    std::vector<SimCommand> cmds_scratch_;
+    std::vector<EntityID> sel_scratch_;
+    std::vector<EntityID> bldg_ids_scratch_;
+    std::vector<EntityID> unit_ids_scratch_;
+    std::vector<EntityID> combat_ids_scratch_;
+    std::vector<aoa::nav::NavAgent> steer_agents_scratch_;
+    std::vector<size_t> steer_indices_scratch_;
+    std::vector<aoa::nav::SteerOutput> steer_outputs_scratch_;
+    mutable std::vector<SlotCand> slot_cands_scratch_;
+    mutable std::vector<uint32_t> slot_own_units_scratch_;
+    mutable std::array<bool, AOA_MAX_PLAYERS> actor_slots_cache_valid_{};
+    mutable std::array<std::array<uint32_t, AOA_MAX_ENTITIES>, AOA_MAX_PLAYERS> actor_slots_cache_{};
+
+    std::vector<uint8_t> los_teams_done_;
+    std::vector<uint32_t> los_live_ent_indices_;
+    std::vector<VisionSource> los_sources_scratch_;
+    mutable std::vector<VisionSource> vis_check_scratch_;
+    std::array<std::vector<VisionSource>, AOA_MAX_PLAYERS> team_vision_sources_{};
+    std::array<std::vector<VisionSource>, AOA_MAX_PLAYERS> prev_team_vision_sources_{};
+    std::array<std::vector<uint8_t>, AOA_MAX_PLAYERS> prev_team_vis_{};
+    VisionStampCache los_stamp_cache_{};
+    bool los_cache_valid_ = false;
+
+    uint16_t combat_grid_w_ = 0u;
+    uint16_t combat_grid_h_ = 0u;
+    std::vector<int32_t> combat_grid_heads_;
+    std::vector<CombatGridEntry> combat_grid_entries_;
+    std::vector<uint32_t> combat_query_stamp_;
+    uint32_t combat_cur_stamp_ = 0u;
 };
 
 } // namespace sim

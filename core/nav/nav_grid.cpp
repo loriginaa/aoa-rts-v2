@@ -22,14 +22,6 @@ void NavGrid::reset(uint16_t w, uint16_t h) {
     portal_version_ = 1u;
 }
 
-uint16_t NavGrid::width() const noexcept {
-    return width_;
-}
-
-uint16_t NavGrid::height() const noexcept {
-    return height_;
-}
-
 void NavGrid::set_tile_flags(uint16_t x, uint16_t y, uint8_t flags, uint8_t gate_owner_slot) {
     if (x >= width_ || y >= height_) {
         return;
@@ -73,56 +65,6 @@ void NavGrid::set_gate(uint16_t x, uint16_t y, bool is_gate, bool open, uint8_t 
         owner = gate_owner_slot;
     }
     set_tile_flags(x, y, flags, owner);
-}
-
-uint8_t NavGrid::tile_flags(uint16_t x, uint16_t y) const noexcept {
-    if (x >= width_ || y >= height_) {
-        return 0u;
-    }
-    const size_t idx = static_cast<size_t>(y) * static_cast<size_t>(width_) + static_cast<size_t>(x);
-    return tile_flags_[idx];
-}
-
-uint8_t NavGrid::gate_owner(uint16_t x, uint16_t y) const noexcept {
-    if (x >= width_ || y >= height_) {
-        return 255u;
-    }
-    const size_t idx = static_cast<size_t>(y) * static_cast<size_t>(width_) + static_cast<size_t>(x);
-    return gate_owners_[idx];
-}
-
-bool NavGrid::is_passable(uint16_t x, uint16_t y, NavLayer layer, uint8_t alliance_gate_mask) const noexcept {
-    if (x >= width_ || y >= height_) {
-        return false;
-    }
-    const size_t idx = static_cast<size_t>(y) * static_cast<size_t>(width_) + static_cast<size_t>(x);
-    const uint8_t flags = tile_flags_[idx];
-
-    switch (layer) {
-    case NavLayer::Land: {
-        if ((flags & TILE_PASS_LAND) == 0u) {
-            return false;
-        }
-        if ((flags & TILE_IS_GATE) != 0u) {
-            if ((flags & TILE_GATE_OPEN) == 0u) {
-                return false;
-            }
-            const uint8_t owner = gate_owners_[idx];
-            if (owner >= 8u) {
-                return false;
-            }
-            if (((alliance_gate_mask >> owner) & 1u) == 0u) {
-                return false;
-            }
-        }
-        return true;
-    }
-    case NavLayer::Water:
-        return (flags & TILE_PASS_WATER) != 0u;
-    case NavLayer::WallTop:
-        return (flags & TILE_PASS_WALL_TOP) != 0u;
-    }
-    return false;
 }
 
 void NavGrid::add_portal_link(uint16_t ax, uint16_t ay, NavLayer alayer,

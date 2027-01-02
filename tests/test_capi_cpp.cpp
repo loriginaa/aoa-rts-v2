@@ -213,6 +213,10 @@ void test_null_and_error_codes() {
     EXPECT(aoa_submit_ai_action(w, &act) == AOA_ERR_OUT_OF_RANGE);
 
     act.verb = AOA_VERB_MOVE;
+    act.select_mode = AOA_SEL_NONE;
+    EXPECT(aoa_submit_ai_action(w, &act) == AOA_ERR_ILLEGAL_ACTION);
+
+    act.verb = AOA_VERB_NO_OP;
     EXPECT(aoa_submit_ai_action(w, &act) == AOA_OK);
 
     AoaHumanCommand cmd{};
@@ -261,10 +265,10 @@ void test_deterministic_state_hash_and_replay() {
         EXPECT(aoa_step_tick(w2) == AOA_OK);
         EXPECT(aoa_state_hash(w1) == aoa_state_hash(w2));
     }
-    const uint64_t pre_rec_hash = aoa_state_hash(w1);
 
-    // Replay null/empty/valid safety
+    // Replay null/empty/invalid-tick/valid safety
     EXPECT(aoa_replay_start_record(nullptr) == AOA_ERR_INVALID_ARG);
+    EXPECT(aoa_replay_start_record(w1) == AOA_ERR_INVALID_TICK);
     EXPECT(aoa_replay_stop_and_save(nullptr, "out.aoarep") == AOA_ERR_INVALID_ARG);
     EXPECT(aoa_replay_stop_and_save(w1, nullptr) == AOA_ERR_INVALID_ARG);
     EXPECT(aoa_replay_stop_and_save(w1, "") == AOA_ERR_INVALID_ARG);
@@ -272,22 +276,35 @@ void test_deterministic_state_hash_and_replay() {
     EXPECT(aoa_replay_open("") == nullptr);
     aoa_replay_close(nullptr);
 
-    EXPECT(aoa_replay_start_record(w1) == AOA_OK);
-    EXPECT(aoa_state_hash(w1) != pre_rec_hash);
-    EXPECT(aoa_replay_stop_and_save(w1, "test.aoarep") == AOA_OK);
-    EXPECT(aoa_state_hash(w1) == pre_rec_hash);
+    AoaWorld* w_rec = aoa_create(0xDEADBEEFCAFEBABEULL, nullptr, 4u, 160u, 160u);
+    AoaWorld* w_play = aoa_create(0xDEADBEEFCAFEBABEULL, nullptr, 4u, 160u, 160u);
+    EXPECT(w_rec != nullptr && w_play != nullptr);
+    if (w_rec != nullptr && w_play != nullptr) {
+        EXPECT(aoa_replay_start_record(w_rec) == AOA_OK);
+        for (uint32_t t = 0u; t < 16u; ++t) {
+            EXPECT(aoa_step_tick(w_rec) == AOA_OK);
+        }
+        EXPECT(aoa_state_hash(w_rec) == aoa_state_hash(w1));
+        EXPECT(aoa_replay_stop_and_save(w_rec, "test_cpp.aoarep") == AOA_OK);
 
-    AoaReplay* r = aoa_replay_open("test.aoarep");
-    EXPECT(r != nullptr);
-    if (r != nullptr) {
-        uint8_t eof = 0u;
-        EXPECT(aoa_replay_step_next(nullptr, w1, &eof) == AOA_ERR_INVALID_ARG);
-        EXPECT(aoa_replay_step_next(r, nullptr, &eof) == AOA_ERR_INVALID_ARG);
-        EXPECT(aoa_replay_step_next(r, w1, nullptr) == AOA_ERR_INVALID_ARG);
-        EXPECT(aoa_replay_step_next(r, w1, &eof) == AOA_OK);
-        EXPECT(eof == 1u);
-        aoa_replay_close(r);
+        AoaReplay* r = aoa_replay_open("test_cpp.aoarep");
+        EXPECT(r != nullptr);
+        if (r != nullptr) {
+            uint8_t eof = 0u;
+            EXPECT(aoa_replay_step_next(nullptr, w_play, &eof) == AOA_ERR_INVALID_ARG);
+            EXPECT(aoa_replay_step_next(r, nullptr, &eof) == AOA_ERR_INVALID_ARG);
+            EXPECT(aoa_replay_step_next(r, w_play, nullptr) == AOA_ERR_INVALID_ARG);
+            for (uint32_t t = 0u; t < 16u; ++t) {
+                EXPECT(aoa_replay_step_next(r, w_play, &eof) == AOA_OK);
+                EXPECT(eof == ((t + 1u == 16u) ? 1u : 0u));
+            }
+            EXPECT(aoa_state_hash(w_play) == aoa_state_hash(w_rec));
+            aoa_replay_close(r);
+        }
+        std::remove("test_cpp.aoarep");
     }
+    aoa_destroy(w_rec);
+    aoa_destroy(w_play);
 
     aoa_destroy(w1);
     aoa_destroy(w2);

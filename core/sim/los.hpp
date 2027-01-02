@@ -16,6 +16,23 @@ struct VisionSource {
     uint8_t elevation = 0u;
     bool is_scout_or_tower = false;
     bool in_stealth_forest = false;
+
+    bool operator==(const VisionSource& o) const noexcept {
+        return x == o.x && y == o.y && radius == o.radius &&
+               elevation == o.elevation &&
+               is_scout_or_tower == o.is_scout_or_tower &&
+               in_stealth_forest == o.in_stealth_forest;
+    }
+};
+
+struct VisionStampEntry {
+    uint64_t key = 0ULL; // 0 = empty (keys set bit 63)
+    std::vector<uint32_t> tile_indices;
+};
+
+struct VisionStampCache {
+    static constexpr size_t kSlots = 4096u;
+    std::vector<VisionStampEntry> slots;
 };
 
 // Computes 8-octant integer shadowcasted visibility for a single team/viewer.
@@ -25,6 +42,13 @@ void compute_team_los(uint16_t map_w,
                       const std::vector<Tile>& tiles,
                       const std::vector<VisionSource>& sources,
                       std::vector<uint8_t>& out_visible);
+
+void compute_team_los_cached(uint16_t map_w,
+                             uint16_t map_h,
+                             const std::vector<Tile>& tiles,
+                             const std::vector<VisionSource>& sources,
+                             VisionStampCache& cache,
+                             std::vector<uint8_t>& out_visible);
 
 // Checks if a specific tile is within radius of at least one VisionSource
 // ignoring Stealth Forest occlusion (still blocked by higher elevation cliffs).

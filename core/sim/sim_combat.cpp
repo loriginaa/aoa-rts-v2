@@ -176,18 +176,108 @@ void World::assign_formation_offsets(const std::vector<EntityID>& ids,
     }
 }
 
+void World::rebuild_combat_grid() {
+    combat_grid_w_ = static_cast<uint16_t>((map_w_ + 3u) / 4u);
+    combat_grid_h_ = static_cast<uint16_t>((map_h_ + 3u) / 4u);
+    const size_t num_cells = static_cast<size_t>(combat_grid_w_) * static_cast<size_t>(combat_grid_h_);
+    if (combat_grid_heads_.size() < num_cells) {
+        combat_grid_heads_.resize(num_cells, -1);
+    }
+    if (num_cells > 0u) {
+        std::fill_n(combat_grid_heads_.begin(), num_cells, -1);
+    }
+    combat_grid_entries_.clear();
+    combat_grid_entries_.reserve(entities_.size() + 64u);
+    if (combat_query_stamp_.size() < entities_.size()) {
+        combat_query_stamp_.resize(entities_.size(), 0u);
+    }
+    if (combat_grid_w_ == 0u || combat_grid_h_ == 0u) {
+        return;
+    }
+
+    for (uint32_t idx = 0u; idx < static_cast<uint32_t>(entities_.size()); ++idx) {
+        const Entity& e = entities_[idx];
+        if (!e.alive || e.garrisoned_in_id != 0u || e.owner_slot >= player_count_) {
+            continue;
+        }
+        if (e.kind == EntityKind::Building) {
+            const int32_t x0 = static_cast<int32_t>(e.tile_x);
+            const int32_t y0 = static_cast<int32_t>(e.tile_y);
+            const int32_t x1 = x0 + std::max<int32_t>(1, static_cast<int32_t>(e.footprint_w)) - 1;
+            const int32_t y1 = y0 + std::max<int32_t>(1, static_cast<int32_t>(e.footprint_h)) - 1;
+            const uint16_t cx0 = static_cast<uint16_t>(std::max<int32_t>(0, std::min<int32_t>(combat_grid_w_ - 1, x0 >> 2)));
+            const uint16_t cy0 = static_cast<uint16_t>(std::max<int32_t>(0, std::min<int32_t>(combat_grid_h_ - 1, y0 >> 2)));
+            const uint16_t cx1 = static_cast<uint16_t>(std::max<int32_t>(0, std::min<int32_t>(combat_grid_w_ - 1, x1 >> 2)));
+            const uint16_t cy1 = static_cast<uint16_t>(std::max<int32_t>(0, std::min<int32_t>(combat_grid_h_ - 1, y1 >> 2)));
+            for (uint16_t cy = cy0; cy <= cy1; ++cy) {
+                const size_t row_off = static_cast<size_t>(cy) * static_cast<size_t>(combat_grid_w_);
+                for (uint16_t cx = cx0; cx <= cx1; ++cx) {
+                    const size_t cell = row_off + static_cast<size_t>(cx);
+                    const int32_t eidx = static_cast<int32_t>(combat_grid_entries_.size());
+                    combat_grid_entries_.push_back(CombatGridEntry{idx, combat_grid_heads_[cell]});
+                    combat_grid_heads_[cell] = eidx;
+                }
+            }
+        } else if (e.kind == EntityKind::Unit) {
+            const int32_t tx = std::max<int32_t>(0, std::min<int32_t>(static_cast<int32_t>(map_w_) - 1, e.x.floor_int()));
+            const int32_t ty = std::max<int32_t>(0, std::min<int32_t>(static_cast<int32_t>(map_h_) - 1, e.y.floor_int()));
+            const uint16_t cx = static_cast<uint16_t>(tx >> 2);
+            const uint16_t cy = static_cast<uint16_t>(ty >> 2);
+            const size_t cell = static_cast<size_t>(cy) * static_cast<size_t>(combat_grid_w_) +
+                                static_cast<size_t>(cx);
+            const int32_t eidx = static_cast<int32_t>(combat_grid_entries_.size());
+            combat_grid_entries_.push_back(CombatGridEntry{idx, combat_grid_heads_[cell]});
+            combat_grid_heads_[cell] = eidx;
+        }
+    }
+}
+
 void World::step_combat_and_abilities() {
     // Snapshot alive IDs in EntityID ascending order
-    std::vector<EntityID> ids;
-    ids.reserve(entities_.size());
+    combat_ids_scratch_.clear();
+    combat_ids_scratch_.reserve(entities_.size());
     for (const Entity& e : entities_) {
         if (e.alive) {
-            ids.push_back(e.id);
+            combat_ids_scratch_.push_back(e.id);
         }
     }
 
+    rebuild_combat_grid();
+
+    auto for_each_in_box = [&](int32_t min_tx, int32_t min_ty, int32_t max_tx, int32_t max_ty, auto&& fn) {
+        if (combat_grid_w_ == 0u || combat_grid_h_ == 0u) return;
+        min_tx = std::max<int32_t>(0, min_tx);
+        min_ty = std::max<int32_t>(0, min_ty);
+        max_tx = std::min<int32_t>(static_cast<int32_t>(map_w_) - 1, max_tx);
+        max_ty = std::min<int32_t>(static_cast<int32_t>(map_h_) - 1, max_ty);
+        if (min_tx > max_tx || min_ty > max_ty) return;
+        const uint16_t cx0 = static_cast<uint16_t>(min_tx) >> 2;
+        const uint16_t cy0 = static_cast<uint16_t>(min_ty) >> 2;
+        const uint16_t cx1 = static_cast<uint16_t>(max_tx) >> 2;
+        const uint16_t cy1 = static_cast<uint16_t>(max_ty) >> 2;
+        ++combat_cur_stamp_;
+        if (combat_cur_stamp_ == 0u) {
+            std::fill(combat_query_stamp_.begin(), combat_query_stamp_.end(), 0u);
+            combat_cur_stamp_ = 1u;
+        }
+        const uint32_t stamp = combat_cur_stamp_;
+        for (uint16_t cy = cy0; cy <= cy1; ++cy) {
+            const size_t row_off = static_cast<size_t>(cy) * static_cast<size_t>(combat_grid_w_);
+            for (uint16_t cx = cx0; cx <= cx1; ++cx) {
+                int32_t cur = combat_grid_heads_[row_off + static_cast<size_t>(cx)];
+                while (cur >= 0) {
+                    const CombatGridEntry& ge = combat_grid_entries_[static_cast<size_t>(cur)];
+                    cur = ge.next;
+                    if (combat_query_stamp_[ge.ent_idx] == stamp) continue;
+                    combat_query_stamp_[ge.ent_idx] = stamp;
+                    if (!fn(entities_[ge.ent_idx])) return;
+                }
+            }
+        }
+    };
+
     // 1. Update cooldowns, stun, charge ready, siege pack timers, bracing
-    for (EntityID eid : ids) {
+    for (EntityID eid : combat_ids_scratch_) {
         Entity* e = find_entity_mut(eid);
         if (!e || !e->alive) continue;
 
@@ -240,7 +330,7 @@ void World::step_combat_and_abilities() {
     const uint64_t oil_r2 = static_cast<uint64_t>(oil_radius.raw()) * static_cast<uint64_t>(oil_radius.raw());
     const Fixed32 torch_range = Fixed32::from_ratio(5, 4); // 1.25 tiles
 
-    for (EntityID eid : ids) {
+    for (EntityID eid : combat_ids_scratch_) {
         Entity* e = find_entity_mut(eid);
         if (!e || !e->alive || e->garrisoned_in_id != 0u) continue;
 
@@ -254,26 +344,33 @@ void World::step_combat_and_abilities() {
             if ((bdef->attr_flags & ATTR_BOILING_OIL) != 0u &&
                 e->oil_cd_ticks == 0u && has_tech(e->owner_slot, 32u)) {
                 bool any_hostile = false;
-                for (const Entity& cand : entities_) {
-                    if (!cand.alive || cand.kind != EntityKind::Unit || cand.garrisoned_in_id != 0u) continue;
-                    if (!is_enemy(e->owner_slot, cand.owner_slot)) continue;
+                const int32_t oil_ceil = 3;
+                const int32_t bx0 = static_cast<int32_t>(e->tile_x) - oil_ceil - 1;
+                const int32_t by0 = static_cast<int32_t>(e->tile_y) - oil_ceil - 1;
+                const int32_t bx1 = static_cast<int32_t>(e->tile_x + e->footprint_w) + oil_ceil + 1;
+                const int32_t by1 = static_cast<int32_t>(e->tile_y + e->footprint_h) + oil_ceil + 1;
+                for_each_in_box(bx0, by0, bx1, by1, [&](Entity& cand) -> bool {
+                    if (!cand.alive || cand.kind != EntityKind::Unit || cand.garrisoned_in_id != 0u) return true;
+                    if (!is_enemy(e->owner_slot, cand.owner_slot)) return true;
                     const UnitDef* cud = ruleset_.find_unit(cand.def_idx);
-                    if (!cud || (cud->attr_flags & ATTR_NAVAL) != 0u) continue;
+                    if (!cud || (cud->attr_flags & ATTR_NAVAL) != 0u) return true;
                     if (detail::dist2_to_entity_edge_raw(cand.x, cand.y, *e) <= oil_r2) {
                         any_hostile = true;
-                        break;
+                        return false;
                     }
-                }
+                    return true;
+                });
                 if (any_hostile) {
-                    for (Entity& cand : entities_) {
-                        if (!cand.alive || cand.kind != EntityKind::Unit || cand.garrisoned_in_id != 0u) continue;
-                        if (!is_enemy(e->owner_slot, cand.owner_slot)) continue;
+                    for_each_in_box(bx0, by0, bx1, by1, [&](Entity& cand) -> bool {
+                        if (!cand.alive || cand.kind != EntityKind::Unit || cand.garrisoned_in_id != 0u) return true;
+                        if (!is_enemy(e->owner_slot, cand.owner_slot)) return true;
                         const UnitDef* cud = ruleset_.find_unit(cand.def_idx);
-                        if (!cud || (cud->attr_flags & ATTR_NAVAL) != 0u) continue;
+                        if (!cud || (cud->attr_flags & ATTR_NAVAL) != 0u) return true;
                         if (detail::dist2_to_entity_edge_raw(cand.x, cand.y, *e) <= oil_r2) {
                             apply_damage(cand, kBoilingOilDamage, DamageType::Fire, nullptr);
                         }
-                    }
+                        return true;
+                    });
                     e->oil_cd_ticks = kBoilingOilCooldownTicks;
                 }
             }
@@ -282,18 +379,25 @@ void World::step_combat_and_abilities() {
             if (bdef->attack_damage > 0 && e->attack_cd_ticks == 0u) {
                 const uint64_t r2 = static_cast<uint64_t>(bdef->attack_range.raw()) *
                                     static_cast<uint64_t>(bdef->attack_range.raw());
+                const int32_t r_ceil = (bdef->attack_range.raw() + Fixed32::kScale - 1) / Fixed32::kScale;
                 EntityID best_tid = 0u;
                 uint64_t best_d2 = UINT64_MAX;
-                for (const Entity& cand : entities_) {
-                    if (!cand.alive || cand.garrisoned_in_id != 0u) continue;
-                    if (!is_enemy(e->owner_slot, cand.owner_slot)) continue;
-                    if (!is_entity_visible_to(e->owner_slot, cand)) continue;
-                    const uint64_t d2 = detail::dist2_to_entity_edge_raw(cand.x, cand.y, *e);
-                    if (d2 <= r2 && (d2 < best_d2 || (d2 == best_d2 && cand.id < best_tid))) {
-                        best_d2 = d2;
-                        best_tid = cand.id;
-                    }
-                }
+                for_each_in_box(
+                    static_cast<int32_t>(e->tile_x) - r_ceil - 1,
+                    static_cast<int32_t>(e->tile_y) - r_ceil - 1,
+                    static_cast<int32_t>(e->tile_x + e->footprint_w) + r_ceil + 1,
+                    static_cast<int32_t>(e->tile_y + e->footprint_h) + r_ceil + 1,
+                    [&](const Entity& cand) -> bool {
+                        if (!cand.alive || cand.garrisoned_in_id != 0u) return true;
+                        if (!is_enemy(e->owner_slot, cand.owner_slot)) return true;
+                        if (!is_entity_visible_to(e->owner_slot, cand)) return true;
+                        const uint64_t d2 = detail::dist2_to_entity_edge_raw(cand.x, cand.y, *e);
+                        if (d2 <= r2 && (d2 < best_d2 || (d2 == best_d2 && cand.id < best_tid))) {
+                            best_d2 = d2;
+                            best_tid = cand.id;
+                        }
+                        return true;
+                    });
                 if (best_tid != 0u) {
                     if (Entity* target = find_entity_mut(best_tid)) {
                         const int32_t garrison_arrows =
@@ -352,18 +456,24 @@ void World::step_combat_and_abilities() {
             if (archer_arrows > 0) {
                 const uint64_t r2 = static_cast<uint64_t>(udef->attack_range.raw()) *
                                     static_cast<uint64_t>(udef->attack_range.raw());
+                const int32_t r_ceil = (udef->attack_range.raw() + Fixed32::kScale - 1) / Fixed32::kScale;
+                const int32_t ex_i = e->x.floor_int();
+                const int32_t ey_i = e->y.floor_int();
                 EntityID best_tid = 0u;
                 uint64_t best_d2 = UINT64_MAX;
-                for (const Entity& cand : entities_) {
-                    if (!cand.alive || cand.garrisoned_in_id != 0u) continue;
-                    if (!is_enemy(e->owner_slot, cand.owner_slot)) continue;
-                    if (!is_entity_visible_to(e->owner_slot, cand)) continue;
+                for_each_in_box(ex_i - r_ceil - 1, ey_i - r_ceil - 1,
+                                ex_i + r_ceil + 1, ey_i + r_ceil + 1,
+                                [&](const Entity& cand) -> bool {
+                    if (!cand.alive || cand.garrisoned_in_id != 0u) return true;
+                    if (!is_enemy(e->owner_slot, cand.owner_slot)) return true;
+                    if (!is_entity_visible_to(e->owner_slot, cand)) return true;
                     const uint64_t d2 = detail::dist2_to_entity_edge_raw(e->x, e->y, cand);
                     if (d2 <= r2 && (d2 < best_d2 || (d2 == best_d2 && cand.id < best_tid))) {
                         best_d2 = d2;
                         best_tid = cand.id;
                     }
-                }
+                    return true;
+                });
                 if (best_tid != 0u) {
                     if (Entity* target = find_entity_mut(best_tid)) {
                         const int32_t atk = 8 + tech_sum(e->owner_slot, TechEffectType::RangedAtk);
@@ -422,11 +532,13 @@ void World::step_combat_and_abilities() {
                 --e->wololo_channel_ticks;
                 if (e->wololo_channel_ticks == 0u) {
                     const PlayerSlot new_owner = e->owner_slot;
-                    for (Entity& cand : entities_) {
-                        if (!cand.alive || cand.kind != EntityKind::Unit || cand.garrisoned_in_id != 0u) continue;
-                        if (!is_enemy(new_owner, cand.owner_slot)) continue;
+                    const int32_t ex_i = e->x.floor_int();
+                    const int32_t ey_i = e->y.floor_int();
+                    for_each_in_box(ex_i - 8, ey_i - 8, ex_i + 8, ey_i + 8, [&](Entity& cand) -> bool {
+                        if (!cand.alive || cand.kind != EntityKind::Unit || cand.garrisoned_in_id != 0u) return true;
+                        if (!is_enemy(new_owner, cand.owner_slot)) return true;
                         const UnitDef* cud = ruleset_.find_unit(cand.def_idx);
-                        if (!cud || cud->is_siege || cand.def_idx == 9u) continue;
+                        if (!cud || cud->is_siege || cand.def_idx == 9u) return true;
                         if (detail::dist2_raw_pts(e->x, e->y, cand.x, cand.y) <= wololo_r2) {
                             const PlayerSlot old_owner = cand.owner_slot;
                             if (old_owner < player_count_) {
@@ -445,7 +557,8 @@ void World::step_combat_and_abilities() {
                             cand.order_target_id = 0u;
                             cand.charge_state = ChargeState::None;
                         }
-                    }
+                        return true;
+                    });
                     e->wololo_cooldown_ticks = kWololoCooldownTicks;
                     e->order_type = OrderType::None;
                     e->order_target_id = 0u;
@@ -459,19 +572,22 @@ void World::step_combat_and_abilities() {
             Entity* tgt = find_entity_mut(e->heal_target_id);
             if (!tgt || !tgt->alive || tgt->kind != EntityKind::Unit ||
                 !is_ally_or_self(e->owner_slot, tgt->owner_slot) || tgt->hp >= tgt->max_hp) {
-                // Auto-find nearest wounded friendly unit within 5 tiles
+                // Auto-find nearest wounded friendly unit within 5 tiles (tie-break: highest EntityID)
                 EntityID best_hid = 0u;
                 uint64_t best_d2 = static_cast<uint64_t>(5 * Fixed32::kScale) * static_cast<uint64_t>(5 * Fixed32::kScale);
-                for (const Entity& cand : entities_) {
-                    if (!cand.alive || cand.kind != EntityKind::Unit || cand.garrisoned_in_id != 0u) continue;
-                    if (!is_ally_or_self(e->owner_slot, cand.owner_slot)) continue;
-                    if (cand.hp >= cand.max_hp) continue;
+                const int32_t ex_i = e->x.floor_int();
+                const int32_t ey_i = e->y.floor_int();
+                for_each_in_box(ex_i - 6, ey_i - 6, ex_i + 6, ey_i + 6, [&](const Entity& cand) -> bool {
+                    if (!cand.alive || cand.kind != EntityKind::Unit || cand.garrisoned_in_id != 0u) return true;
+                    if (!is_ally_or_self(e->owner_slot, cand.owner_slot)) return true;
+                    if (cand.hp >= cand.max_hp) return true;
                     const uint64_t d2 = detail::dist2_raw_pts(e->x, e->y, cand.x, cand.y);
-                    if (d2 <= best_d2) {
+                    if (d2 < best_d2 || (d2 == best_d2 && (best_hid == 0u || cand.id > best_hid))) {
                         best_d2 = d2;
                         best_hid = cand.id;
                     }
-                }
+                    return true;
+                });
                 e->heal_target_id = best_hid;
                 tgt = find_entity_mut(best_hid);
             }
@@ -523,18 +639,23 @@ void World::step_combat_and_abilities() {
                                             ? udef->attack_range
                                             : std::max(Fixed32::from_int(6), udef->attack_range + Fixed32::from_int(2));
                 const uint64_t aggro_r2 = static_cast<uint64_t>(aggro_r.raw()) * static_cast<uint64_t>(aggro_r.raw());
+                const int32_t r_ceil = (aggro_r.raw() + Fixed32::kScale - 1) / Fixed32::kScale;
+                const int32_t ex_i = e->x.floor_int();
+                const int32_t ey_i = e->y.floor_int();
                 EntityID best_tid = 0u;
                 uint64_t best_d2 = UINT64_MAX;
-                for (const Entity& cand : entities_) {
-                    if (!cand.alive || cand.garrisoned_in_id != 0u) continue;
-                    if (!is_enemy(e->owner_slot, cand.owner_slot)) continue;
-                    if (!is_entity_visible_to(e->owner_slot, cand)) continue;
+                for_each_in_box(ex_i - r_ceil - 1, ey_i - r_ceil - 1,
+                                ex_i + r_ceil + 1, ey_i + r_ceil + 1,
+                                [&](const Entity& cand) -> bool {
+                    if (!cand.alive || cand.garrisoned_in_id != 0u) return true;
+                    if (!is_enemy(e->owner_slot, cand.owner_slot)) return true;
+                    if (!is_entity_visible_to(e->owner_slot, cand)) return true;
                     if ((udef->attr_flags & ATTR_BRACING) != 0u &&
                         (e->order_type == OrderType::Hold || e->brace_active)) {
                         const uint16_t dir_to_cand = aoa::math::atan2_brad(
                             (cand.y - e->y).raw(), (cand.x - e->x).raw());
                         if (detail::abs_brad_diff(e->facing_brad, dir_to_cand) > 16384u) {
-                            continue;
+                            return true;
                         }
                     }
                     // Land melee units cannot attack naval ships in deep water
@@ -543,14 +664,15 @@ void World::step_combat_and_abilities() {
                         const Tile& ct = tile(
                             static_cast<uint16_t>(std::max<int32_t>(0, std::min<int32_t>(map_w_ - 1, cand.x.floor_int()))),
                             static_cast<uint16_t>(std::max<int32_t>(0, std::min<int32_t>(map_h_ - 1, cand.y.floor_int()))));
-                        if (ct.terrain == TileTerrain::DeepWater) continue;
+                        if (ct.terrain == TileTerrain::DeepWater) return true;
                     }
                     const uint64_t d2 = detail::dist2_to_entity_edge_raw(e->x, e->y, cand);
                     if (d2 <= aggro_r2 && (d2 < best_d2 || (d2 == best_d2 && cand.id < best_tid))) {
                         best_d2 = d2;
                         best_tid = cand.id;
                     }
-                }
+                    return true;
+                });
                 e->order_target_id = best_tid;
             }
         }
@@ -621,15 +743,21 @@ void World::step_combat_and_abilities() {
             const uint64_t blast_r2 = static_cast<uint64_t>(blast_r.raw()) * static_cast<uint64_t>(blast_r.raw());
             const int32_t demo_pct = tech_sum(e->owner_slot, TechEffectType::ShipDemoDamage);
             const int32_t base_blast = kDemoBlastDamage + (kDemoBlastDamage * demo_pct) / 100;
+            const int32_t r_ceil = (blast_r.raw() + Fixed32::kScale - 1) / Fixed32::kScale;
+            const int32_t ex_i = e->x.floor_int();
+            const int32_t ey_i = e->y.floor_int();
 
-            for (Entity& cand : entities_) {
-                if (!cand.alive || cand.garrisoned_in_id != 0u) continue;
-                if (!is_enemy(e->owner_slot, cand.owner_slot)) continue;
+            for_each_in_box(ex_i - r_ceil - 1, ey_i - r_ceil - 1,
+                            ex_i + r_ceil + 1, ey_i + r_ceil + 1,
+                            [&](Entity& cand) -> bool {
+                if (!cand.alive || cand.garrisoned_in_id != 0u) return true;
+                if (!is_enemy(e->owner_slot, cand.owner_slot)) return true;
                 if (detail::dist2_to_entity_edge_raw(e->x, e->y, cand) <= blast_r2) {
                     const int32_t bonus = naval_counter_bonus(e->def_idx, cand);
                     apply_damage(cand, base_blast + bonus, DamageType::Fire, e);
                 }
-            }
+                return true;
+            });
             e->hp = 0;
             e->alive = false;
             continue;
@@ -741,23 +869,29 @@ void World::step_combat_and_abilities() {
         if (udef->splash_radius.raw() > 0) {
             const uint64_t sr2 = static_cast<uint64_t>(udef->splash_radius.raw()) *
                                  static_cast<uint64_t>(udef->splash_radius.raw());
+            const int32_t r_ceil = (udef->splash_radius.raw() + Fixed32::kScale - 1) / Fixed32::kScale;
+            const int32_t ix_i = impact_x.floor_int();
+            const int32_t iy_i = impact_y.floor_int();
             const int32_t splash_dmg = std::max(1, dmg / 2);
-            for (Entity& cand : entities_) {
-                if (!cand.alive || cand.id == primary_id || cand.garrisoned_in_id != 0u) continue;
-                if (!is_enemy(e->owner_slot, cand.owner_slot)) continue;
+            for_each_in_box(ix_i - r_ceil - 1, iy_i - r_ceil - 1,
+                            ix_i + r_ceil + 1, iy_i + r_ceil + 1,
+                            [&](Entity& cand) -> bool {
+                if (!cand.alive || cand.id == primary_id || cand.garrisoned_in_id != 0u) return true;
+                if (!is_enemy(e->owner_slot, cand.owner_slot)) return true;
                 if (detail::dist2_to_entity_edge_raw(impact_x, impact_y, cand) <= sr2) {
                     apply_damage(cand, splash_dmg, dtype, e);
                 }
-            }
+                return true;
+            });
         }
     }
 }
 
 void World::step_movement_and_steering() {
-    std::vector<NavAgent> agents;
-    std::vector<size_t> entity_indices;
-    agents.reserve(entities_.size());
-    entity_indices.reserve(entities_.size());
+    steer_agents_scratch_.clear();
+    steer_indices_scratch_.clear();
+    steer_agents_scratch_.reserve(entities_.size());
+    steer_indices_scratch_.reserve(entities_.size());
 
     for (size_t i = 0u; i < entities_.size(); ++i) {
         Entity& u = entities_[i];
@@ -802,21 +936,26 @@ void World::step_movement_and_steering() {
                         if (u.order_type == OrderType::Ability || u.order_type == OrderType::GatherInteract ||
                             u.order_type == OrderType::DropOff || u.order_type == OrderType::Trade ||
                             u.order_type == OrderType::Garrison) {
-                            const Fixed32 d = detail::dist_to_entity_edge(u.x, u.y, *tgt);
+                            const uint64_t d2 = detail::dist2_to_entity_edge_raw(u.x, u.y, *tgt);
                             const Fixed32 stop_d = (u.order_type == OrderType::Ability)
                                                        ? udef->attack_range
                                                        : Fixed32::from_ratio(3, 2);
-                            if (d <= stop_d) {
+                            const uint64_t lim2 = static_cast<uint64_t>(stop_d.raw() + 1) *
+                                                  static_cast<uint64_t>(stop_d.raw() + 1);
+                            if (d2 < lim2) {
                                 wants_move = false;
                             }
                         }
                     }
                 }
             } else if (u.order_type == OrderType::GatherInteract) {
-                const Fixed32 d = detail::dist_fx(u.x, u.y,
-                                                  Fixed32::from_int(gx) + Fixed32::half(),
-                                                  Fixed32::from_int(gy) + Fixed32::half());
-                if (d <= Fixed32::from_ratio(3, 2)) {
+                const uint64_t d2 = detail::dist2_raw_pts(
+                    u.x, u.y, Fixed32::from_int(gx) + Fixed32::half(),
+                    Fixed32::from_int(gy) + Fixed32::half());
+                constexpr int64_t kStopRaw = Fixed32::from_ratio(3, 2).raw();
+                constexpr uint64_t kStopLim2 =
+                    static_cast<uint64_t>(kStopRaw + 1) * static_cast<uint64_t>(kStopRaw + 1);
+                if (d2 < kStopLim2) {
                     wants_move = false;
                 }
             }
@@ -827,8 +966,16 @@ void World::step_movement_and_steering() {
             if (u.order_target_id != 0u) {
                 if (const Entity* tgt = find_entity(u.order_target_id)) {
                     if (tgt->alive) {
-                        const Fixed32 d = detail::dist_to_entity_edge(u.x, u.y, *tgt);
-                        if (d <= udef->attack_range && d >= udef->min_range) {
+                        const uint64_t d2 = detail::dist2_to_entity_edge_raw(u.x, u.y, *tgt);
+                        const uint64_t max_lim2 =
+                            static_cast<uint64_t>(udef->attack_range.raw() + 1) *
+                            static_cast<uint64_t>(udef->attack_range.raw() + 1);
+                        const uint64_t min_lim2 =
+                            (udef->min_range.raw() > 0)
+                                ? static_cast<uint64_t>(udef->min_range.raw()) *
+                                      static_cast<uint64_t>(udef->min_range.raw())
+                                : 0ULL;
+                        if (d2 < max_lim2 && d2 >= min_lim2) {
                             wants_move = false;
                         } else {
                             gx = (tgt->kind == EntityKind::Building)
@@ -851,8 +998,11 @@ void World::step_movement_and_steering() {
                         const bool is_torch = (!udef->is_siege && (udef->attr_flags & ATTR_NAVAL) == 0u) &&
                                               (tgt->kind == EntityKind::Building || (tud && tud->is_siege));
                         const Fixed32 rng = is_torch ? Fixed32::from_ratio(5, 4) : udef->attack_range;
-                        const Fixed32 d = detail::dist_to_entity_edge(u.x, u.y, *tgt);
-                        if (d > rng) {
+                        const uint64_t d2 = detail::dist2_to_entity_edge_raw(u.x, u.y, *tgt);
+                        const uint64_t rng_lim2 =
+                            static_cast<uint64_t>(rng.raw() + 1) *
+                            static_cast<uint64_t>(rng.raw() + 1);
+                        if (d2 >= rng_lim2) {
                             wants_move = true;
                             gx = (tgt->kind == EntityKind::Building)
                                      ? tgt->tile_x
@@ -971,24 +1121,27 @@ void World::step_movement_and_steering() {
         a.yield_ticks = u.yield_ticks;
         a.yield_side = u.yield_side;
 
-        agents.push_back(a);
-        entity_indices.push_back(i);
+        steer_agents_scratch_.push_back(a);
+        steer_indices_scratch_.push_back(i);
     }
 
-    if (agents.empty()) {
+    if (steer_agents_scratch_.empty()) {
         return;
     }
 
-    std::vector<SteerOutput> outputs;
     aoa::nav::compute_all_steering(nav_grid_, flow_cache_, spatial_hash_,
-                                   agents, outputs, tick_, AOA_TICK_HZ);
+                                   steer_agents_scratch_, steer_outputs_scratch_, tick_, AOA_TICK_HZ);
 
-    const Fixed32 stall_thresh = Fixed32::from_ratio(1, 32);
-    const Fixed32 arrive_thresh = Fixed32::from_ratio(3, 5); // 0.6 tiles
+    constexpr Fixed32 stall_thresh = Fixed32::from_ratio(1, 32);
+    constexpr uint64_t stall_thresh_2 =
+        static_cast<uint64_t>(stall_thresh.raw()) * static_cast<uint64_t>(stall_thresh.raw());
+    constexpr Fixed32 arrive_thresh = Fixed32::from_ratio(3, 5); // 0.6 tiles
+    constexpr uint64_t arrive_lim_2 =
+        static_cast<uint64_t>(arrive_thresh.raw() + 1) * static_cast<uint64_t>(arrive_thresh.raw() + 1);
 
-    for (size_t k = 0u; k < agents.size(); ++k) {
-        Entity& u = entities_[entity_indices[k]];
-        const SteerOutput& out = outputs[k];
+    for (size_t k = 0u; k < steer_agents_scratch_.size(); ++k) {
+        Entity& u = entities_[steer_indices_scratch_[k]];
+        const SteerOutput& out = steer_outputs_scratch_[k];
         const UnitDef* udef = ruleset_.find_unit(u.def_idx);
 
         u.prev_x = u.x;
@@ -1010,8 +1163,8 @@ void World::step_movement_and_steering() {
             u.y += out.vy;
             u.yield_ticks = out.next_yield_ticks;
 
-            const Fixed32 moved = detail::dist_fx(u.prev_x, u.prev_y, u.x, u.y);
-            if (moved < stall_thresh) {
+            const uint64_t moved2 = detail::dist2_raw_pts(u.prev_x, u.prev_y, u.x, u.y);
+            if (moved2 < stall_thresh_2) {
                 if (u.stall_ticks < 65535u) ++u.stall_ticks;
             } else {
                 u.stall_ticks = 0u;
@@ -1027,12 +1180,13 @@ void World::step_movement_and_steering() {
         if (u.order_type == OrderType::Move || u.order_type == OrderType::AttackMove ||
             u.order_type == OrderType::ClimbWall) {
             if (u.layer == u.nav_goal_layer) {
-                const Fixed32 tx = Fixed32::from_int(u.nav_goal_x) + Fixed32::half() +
-                                   ((u.order_type == OrderType::ClimbWall) ? Fixed32::zero() : u.form_offset_x);
-                const Fixed32 ty = Fixed32::from_int(u.nav_goal_y) + Fixed32::half() +
-                                   ((u.order_type == OrderType::ClimbWall) ? Fixed32::zero() : u.form_offset_y);
-                if (detail::dist_fx(u.x, u.y, tx, ty) <= arrive_thresh) {
-                    if (u.order_type != OrderType::AttackMove || u.order_target_id == 0u) {
+                if (u.order_type != OrderType::AttackMove || u.order_target_id == 0u) {
+                    const Fixed32 tx = Fixed32::from_int(u.nav_goal_x) + Fixed32::half() +
+                                       ((u.order_type == OrderType::ClimbWall) ? Fixed32::zero() : u.form_offset_x);
+                    const Fixed32 ty = Fixed32::from_int(u.nav_goal_y) + Fixed32::half() +
+                                       ((u.order_type == OrderType::ClimbWall) ? Fixed32::zero() : u.form_offset_y);
+                    const uint64_t d2 = detail::dist2_raw_pts(u.x, u.y, tx, ty);
+                    if (d2 < arrive_lim_2) {
                         u.order_type = OrderType::None;
                         u.order_target_id = 0u;
                         u.vx = Fixed32::zero();

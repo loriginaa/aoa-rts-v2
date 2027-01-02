@@ -3,13 +3,82 @@
 #include "rng.hpp"
 #include "trig_lut.hpp"
 #include "xxh64.hpp"
-#include "capi/aoa_capi_v1.h"
 
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <new>
 
 namespace {
+
+struct StubWorld {
+    uint64_t seed;
+    uint32_t tick;
+    uint32_t player_count;
+    uint16_t map_w;
+    uint16_t map_h;
+    uint8_t recording;
+};
+
+inline void stub_write_u16_le(uint8_t* dst, uint16_t v) noexcept {
+    dst[0] = static_cast<uint8_t>(v & 0xFFu);
+    dst[1] = static_cast<uint8_t>((v >> 8) & 0xFFu);
+}
+
+inline void stub_write_u32_le(uint8_t* dst, uint32_t v) noexcept {
+    dst[0] = static_cast<uint8_t>(v & 0xFFu);
+    dst[1] = static_cast<uint8_t>((v >> 8) & 0xFFu);
+    dst[2] = static_cast<uint8_t>((v >> 16) & 0xFFu);
+    dst[3] = static_cast<uint8_t>((v >> 24) & 0xFFu);
+}
+
+inline void stub_write_u64_le(uint8_t* dst, uint64_t v) noexcept {
+    for (size_t i = 0u; i < 8u; ++i) {
+        dst[i] = static_cast<uint8_t>((v >> (i * 8u)) & 0xFFu);
+    }
+}
+
+StubWorld* stub_create(uint64_t seed, uint32_t player_count, uint16_t map_w, uint16_t map_h) noexcept {
+    if (player_count == 0u || player_count > 8u ||
+        map_w == 0u || map_h == 0u || map_w > 256u || map_h > 256u ||
+        (map_w % 4u) != 0u || (map_h % 4u) != 0u) {
+        return nullptr;
+    }
+    return new (std::nothrow) StubWorld{seed, 0u, player_count, map_w, map_h, 0u};
+}
+
+void stub_destroy(StubWorld* w) noexcept {
+    delete w;
+}
+
+int32_t stub_step_tick(StubWorld* w) noexcept {
+    if (!w) return -1;
+    ++w->tick;
+    return 0;
+}
+
+uint32_t stub_get_tick(const StubWorld* w) noexcept {
+    return w ? w->tick : 0u;
+}
+
+uint64_t stub_state_hash(const StubWorld* w) noexcept {
+    if (!w) return 0ULL;
+    uint8_t buf[21];
+    stub_write_u64_le(buf + 0, w->seed);
+    stub_write_u32_le(buf + 8, w->tick);
+    stub_write_u32_le(buf + 12, w->player_count);
+    stub_write_u16_le(buf + 16, w->map_w);
+    stub_write_u16_le(buf + 18, w->map_h);
+    buf[20] = w->recording;
+    return aoa::math::xxh64(buf, sizeof(buf), 0ULL);
+}
+
+int32_t stub_is_ai_decision_tick(uint32_t tick, uint8_t player_slot) noexcept {
+    return (static_cast<uint32_t>(player_slot) < 8u &&
+            (tick % 8u) == static_cast<uint32_t>(player_slot))
+               ? 1
+               : 0;
+}
 
 using aoa::math::Fixed32;
 using aoa::math::XXH64State;
@@ -145,20 +214,20 @@ uint64_t run_determinism_workload() noexcept {
         }
     }
 
-    // 5. AoaWorld C ABI stub lifecycle
-    AoaWorld* world = aoa_create(0x13579BDF2468ACE0ULL, nullptr, 4u, 128u, 128u);
+    // 5. M0 21-byte stub lifecycle workload (self-contained)
+    StubWorld* world = stub_create(0x13579BDF2468ACE0ULL, 4u, 128u, 128u);
     if (world != nullptr) {
-        feed_u64(hasher, aoa_state_hash(world));
+        feed_u64(hasher, stub_state_hash(world));
         for (uint32_t t = 0u; t < 24u; ++t) {
             for (uint8_t p = 0u; p < 8u; ++p) {
-                feed_i32(hasher, aoa_is_ai_decision_tick(aoa_get_tick(world), p));
+                feed_i32(hasher, stub_is_ai_decision_tick(stub_get_tick(world), p));
             }
-            const AoaStatus st = aoa_step_tick(world);
-            feed_i32(hasher, static_cast<int32_t>(st));
-            feed_u32(hasher, aoa_get_tick(world));
-            feed_u64(hasher, aoa_state_hash(world));
+            const int32_t st = stub_step_tick(world);
+            feed_i32(hasher, st);
+            feed_u32(hasher, stub_get_tick(world));
+            feed_u64(hasher, stub_state_hash(world));
         }
-        aoa_destroy(world);
+        stub_destroy(world);
     } else {
         feed_u32(hasher, 0xDEAD0001u);
     }

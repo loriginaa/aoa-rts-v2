@@ -59,6 +59,28 @@ jobs:
           echo "Running $SIM_DET_BIN"
           "$SIM_DET_BIN" --ticks 10000 --verify-replay --expected 60f956078013b1cd
 
+      - name: Run 400-unit skirmish benchmark (Release)
+        if: matrix.config == 'Release'
+        shell: bash
+        run: |
+          if [ -x "./build/core/${{ matrix.config }}/aoa_skirmish_bench.exe" ]; then
+            BENCH_BIN="./build/core/${{ matrix.config }}/aoa_skirmish_bench.exe"
+          elif [ -x "./build/core/${{ matrix.config }}/aoa_skirmish_bench" ]; then
+            BENCH_BIN="./build/core/${{ matrix.config }}/aoa_skirmish_bench"
+          elif [ -x "./build/core/aoa_skirmish_bench.exe" ]; then
+            BENCH_BIN="./build/core/aoa_skirmish_bench.exe"
+          else
+            BENCH_BIN="./build/core/aoa_skirmish_bench"
+          fi
+          echo "Running $BENCH_BIN"
+          "$BENCH_BIN" --ticks 2000 --verify-determinism
+
+      - name: Verify AOA_NO_PRIVILEGED library & consumer build
+        run: |
+          cmake -S . -B build-nopriv -DCMAKE_BUILD_TYPE=${{ matrix.config }} -DCMAKE_C_FLAGS="-DAOA_NO_PRIVILEGED" -DCMAKE_CXX_FLAGS="-DAOA_NO_PRIVILEGED"
+          cmake --build build-nopriv --config ${{ matrix.config }} --target aoa_capi test_capi_no_priv_c99 test_capi_no_priv_cpp --parallel 4
+          ctest --test-dir build-nopriv -C ${{ matrix.config }} -R "test_capi_no_priv_" --output-on-failure
+
   sanitizers:
     name: ubuntu-latest (RelWithDebInfo ASan+UBSan)
     runs-on: ubuntu-latest

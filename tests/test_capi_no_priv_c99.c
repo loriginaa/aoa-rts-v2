@@ -78,6 +78,9 @@ int main(void) {
     }
 
     CHECK(aoa_get_civ_catalog(world, 1u, catalog) == AOA_OK);
+    CHECK(catalog->build_count == 32u);
+    CHECK(catalog->train_count == 23u);
+    CHECK(catalog->tech_count == 44u);
     CHECK(aoa_get_actor_obs(world, 1u, actor_obs) == AOA_OK);
     CHECK(actor_obs->map_w_coarse == 26u);
     CHECK(actor_obs->map_h_coarse == 26u);
@@ -101,7 +104,7 @@ int main(void) {
 
     ai_act.exec_tick = 1u + AOA_AI_CMD_DELAY_TICKS;
     ai_act.player_slot = 0u;
-    ai_act.verb = AOA_VERB_NO_OP;
+    ai_act.verb = AOA_VERB_MOVE;
     ai_act.catalog_slot = 0u;
     ai_act.select_mode = AOA_SEL_NONE;
     ai_act.entity_class = 0u;
@@ -116,6 +119,9 @@ int main(void) {
     ai_act.dst_entity_slot = 0u;
     ai_act.src_coarse_xy = 0u;
     ai_act.dst_coarse_xy = 0u;
+    CHECK(aoa_submit_ai_action(world, &ai_act) == AOA_ERR_ILLEGAL_ACTION);
+
+    ai_act.verb = AOA_VERB_NO_OP;
     CHECK(aoa_submit_ai_action(world, &ai_act) == AOA_OK);
 
     hcmd.exec_tick = 1u;
@@ -134,15 +140,31 @@ int main(void) {
     hcmd.selected_entity_ids = NULL;
     CHECK(aoa_submit_human_command(world, &hcmd) == AOA_OK);
 
-    CHECK(aoa_replay_start_record(world) == AOA_OK);
-    CHECK(aoa_replay_stop_and_save(world, "no_priv.aoarep") == AOA_OK);
+    CHECK(aoa_replay_start_record(world) == AOA_ERR_INVALID_TICK);
 
-    replay = aoa_replay_open("no_priv.aoarep");
-    CHECK(replay != NULL);
-    if (replay != NULL) {
-        CHECK(aoa_replay_step_next(replay, world, &eof) == AOA_OK);
-        CHECK(eof == 1u);
-        aoa_replay_close(replay);
+    {
+        AoaWorld* rec_world = aoa_create(42ULL, NULL, 2u, 104u, 104u);
+        AoaWorld* play_world = aoa_create(42ULL, NULL, 2u, 104u, 104u);
+        uint64_t expected_hash = 0ULL;
+        CHECK(rec_world != NULL && play_world != NULL);
+        if (rec_world != NULL && play_world != NULL) {
+            CHECK(aoa_replay_start_record(rec_world) == AOA_OK);
+            CHECK(aoa_step_tick(rec_world) == AOA_OK);
+            expected_hash = aoa_state_hash(rec_world);
+            CHECK(aoa_replay_stop_and_save(rec_world, "no_priv.aoarep") == AOA_OK);
+
+            replay = aoa_replay_open("no_priv.aoarep");
+            CHECK(replay != NULL);
+            if (replay != NULL) {
+                CHECK(aoa_replay_step_next(replay, play_world, &eof) == AOA_OK);
+                CHECK(eof == 1u);
+                CHECK(aoa_state_hash(play_world) == expected_hash);
+                aoa_replay_close(replay);
+            }
+            remove("no_priv.aoarep");
+        }
+        aoa_destroy(rec_world);
+        aoa_destroy(play_world);
     }
 
     for (tick = 0u; tick < 32u; ++tick) {

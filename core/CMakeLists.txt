@@ -9,9 +9,11 @@ target_include_directories(aoa_math PUBLIC
 target_link_libraries(aoa_math PRIVATE aoa_warnings aoa_sanitizers)
 
 add_library(aoa_capi STATIC
-    capi/aoa_capi_stubs.cpp
+    capi/aoa_capi.cpp
+    capi/aoa_capi_obs.cpp
+    capi/aoa_capi_masks.cpp
 )
-target_link_libraries(aoa_capi PUBLIC aoa_math PRIVATE aoa_warnings aoa_sanitizers)
+target_link_libraries(aoa_capi PUBLIC aoa_replay aoa_sim aoa_nav aoa_math PRIVATE aoa_warnings aoa_sanitizers)
 
 add_library(aoa_nav STATIC
     nav/nav_grid.cpp
@@ -41,9 +43,14 @@ target_link_libraries(aoa_replay PUBLIC aoa_sim aoa_math PRIVATE aoa_warnings ao
 add_executable(aoa_determinism_check
     math/determinism_check.cpp
 )
-target_link_libraries(aoa_determinism_check PRIVATE aoa_math aoa_capi aoa_warnings aoa_sanitizers)
+target_link_libraries(aoa_determinism_check PRIVATE aoa_math aoa_warnings aoa_sanitizers)
 
 add_executable(aoa_sim_determinism_check
     replay/sim_determinism_check.cpp
 )
 target_link_libraries(aoa_sim_determinism_check PRIVATE aoa_replay aoa_sim aoa_nav aoa_math aoa_warnings aoa_sanitizers)
+
+add_executable(aoa_skirmish_bench
+    capi/aoa_skirmish_bench.cpp
+)
+target_link_libraries(aoa_skirmish_bench PRIVATE aoa_capi aoa_math aoa_warnings aoa_sanitizers)

@@ -1,6 +1,7 @@
 #include "sim/los.hpp"
 
 #include <algorithm>
+#include <cstring>
 
 namespace aoa {
 namespace sim {
@@ -57,16 +58,17 @@ static constexpr OctantTransform kOctants[8] = {
     { 0, -1, -1,  0}  // N-NW
 };
 
+template <typename EmitFn>
 void cast_octant(uint16_t map_w,
                  uint16_t map_h,
-                 const std::vector<Tile>& tiles,
+                 const Tile* tiles,
                  const VisionSource& src,
                  int octant,
                  int32_t row,
                  Slope min_slope,
                  Slope max_slope,
                  bool ignore_stealth,
-                 std::vector<uint8_t>& out_visible) noexcept {
+                 EmitFn& emit) {
     if (!slope_lt(min_slope, max_slope)) {
         return;
     }
@@ -100,8 +102,9 @@ void cast_octant(uint16_t map_w,
         bool is_opaque = true;
         if (mx >= 0 && my >= 0 &&
             mx < static_cast<int32_t>(map_w) && my < static_cast<int32_t>(map_h)) {
-            const Tile& t = tiles[static_cast<size_t>(my) * static_cast<size_t>(map_w) +
-                                  static_cast<size_t>(mx)];
+            const uint32_t tidx = static_cast<uint32_t>(my) * static_cast<uint32_t>(map_w) +
+                                  static_cast<uint32_t>(mx);
+            const Tile& t = tiles[tidx];
             const int32_t d2 = x * x + row * row;
 
             const bool cliff_block = (t.terrain == TileTerrain::Cliff) ||
@@ -118,8 +121,7 @@ void cast_octant(uint16_t map_w,
                                         src.in_stealth_forest ||
                                         (d2 <= reveal_r2);
                 if (can_reveal) {
-                    out_visible[static_cast<size_t>(my) * static_cast<size_t>(map_w) +
-                                static_cast<size_t>(mx)] = 1u;
+                    emit(tidx);
                 }
             }
         }
@@ -137,7 +139,7 @@ void cast_octant(uint16_t map_w,
                 const Slope sub_max = slope_min(max_slope, c_min);
                 if (slope_lt(min_slope, sub_max)) {
                     cast_octant(map_w, map_h, tiles, src, octant, row + 1,
-                                min_slope, sub_max, ignore_stealth, out_visible);
+                                min_slope, sub_max, ignore_stealth, emit);
                 }
                 saved_min_slope = slope_clamp(c_max, min_slope, max_slope);
             }
@@ -146,13 +148,13 @@ void cast_octant(uint16_t map_w,
 
     if (!prev_blocked && row < radius && slope_lt(min_slope, max_slope)) {
         cast_octant(map_w, map_h, tiles, src, octant, row + 1,
-                    min_slope, max_slope, ignore_stealth, out_visible);
+                    min_slope, max_slope, ignore_stealth, emit);
     }
 }
 
 bool cast_octant_check_tile(uint16_t map_w,
                             uint16_t map_h,
-                            const std::vector<Tile>& tiles,
+                            const Tile* tiles,
                             const VisionSource& src,
                             int octant,
                             int32_t row,
@@ -245,18 +247,91 @@ void compute_team_los(uint16_t map_w,
         return;
     }
 
+    const Tile* tiles_ptr = tiles.data();
+    uint8_t* vis_ptr = out_visible.data();
+    auto emit = [vis_ptr](uint32_t tidx) noexcept {
+        vis_ptr[tidx] = 1u;
+    };
+
     for (const VisionSource& src : sources) {
         if (src.x >= map_w || src.y >= map_h) {
             continue;
         }
-        out_visible[static_cast<size_t>(src.y) * static_cast<size_t>(map_w) +
-                    static_cast<size_t>(src.x)] = 1u;
+        vis_ptr[static_cast<size_t>(src.y) * static_cast<size_t>(map_w) +
+                static_cast<size_t>(src.x)] = 1u;
         if (src.radius == 0u) {
             continue;
         }
         for (int oct = 0; oct < 8; ++oct) {
-            cast_octant(map_w, map_h, tiles, src, oct, 1,
-                        Slope{0, 1}, Slope{1, 1}, false, out_visible);
+            cast_octant(map_w, map_h, tiles_ptr, src, oct, 1,
+                        Slope{0, 1}, Slope{1, 1}, false, emit);
+        }
+    }
+}
+
+void compute_team_los_cached(uint16_t map_w,
+                             uint16_t map_h,
+                             const std::vector<Tile>& tiles,
+                             const std::vector<VisionSource>& sources,
+                             VisionStampCache& cache,
+                             std::vector<uint8_t>& out_visible) {
+    const size_t total = static_cast<size_t>(map_w) * static_cast<size_t>(map_h);
+    out_visible.resize(total);
+    if (total > 0u) {
+        std::memset(out_visible.data(), 0, total);
+    }
+    if (map_w == 0u || map_h == 0u || tiles.size() < total) {
+        return;
+    }
+
+    if (cache.slots.size() != VisionStampCache::kSlots) {
+        cache.slots.resize(VisionStampCache::kSlots);
+    }
+
+    const Tile* tiles_ptr = tiles.data();
+    uint8_t* vis_ptr = out_visible.data();
+
+    for (const VisionSource& src : sources) {
+        if (src.x >= map_w || src.y >= map_h) {
+            continue;
+        }
+        const uint64_t key =
+            (1ULL << 63) |
+            (static_cast<uint64_t>(src.x) << 47) |
+            (static_cast<uint64_t>(src.y) << 31) |
+            (static_cast<uint64_t>(src.radius) << 23) |
+            (static_cast<uint64_t>(src.elevation) << 15) |
+            (src.is_scout_or_tower ? 2ULL : 0ULL) |
+            (src.in_stealth_forest ? 1ULL : 0ULL);
+        const size_t slot_idx =
+            (static_cast<size_t>(src.x) * 73856093ULL ^
+             static_cast<size_t>(src.y) * 19349663ULL ^
+             static_cast<size_t>(src.radius) * 83492791ULL ^
+             (src.is_scout_or_tower ? 0x12345ULL : 0ULL)) &
+            (VisionStampCache::kSlots - 1u);
+
+        VisionStampEntry& entry = cache.slots[slot_idx];
+        if (entry.key != key) {
+            entry.key = key;
+            entry.tile_indices.clear();
+            entry.tile_indices.push_back(
+                static_cast<uint32_t>(src.y) * static_cast<uint32_t>(map_w) +
+                static_cast<uint32_t>(src.x));
+            if (src.radius > 0u) {
+                auto emit = [&entry](uint32_t tidx) {
+                    entry.tile_indices.push_back(tidx);
+                };
+                for (int oct = 0; oct < 8; ++oct) {
+                    cast_octant(map_w, map_h, tiles_ptr, src, oct, 1,
+                                Slope{0, 1}, Slope{1, 1}, false, emit);
+                }
+            }
+        }
+
+        const uint32_t* p = entry.tile_indices.data();
+        const size_t cnt = entry.tile_indices.size();
+        for (size_t k = 0u; k < cnt; ++k) {
+            vis_ptr[p[k]] = 1u;
         }
     }
 }
@@ -272,6 +347,7 @@ bool is_tile_in_unstealth_los(uint16_t map_w,
         return false;
     }
 
+    const Tile* tiles_ptr = tiles.data();
     for (const VisionSource& src : sources) {
         if (src.x >= map_w || src.y >= map_h) {
             continue;
@@ -286,7 +362,7 @@ bool is_tile_in_unstealth_los(uint16_t map_w,
             return true;
         }
         for (int oct = 0; oct < 8; ++oct) {
-            if (cast_octant_check_tile(map_w, map_h, tiles, src, oct, 1,
+            if (cast_octant_check_tile(map_w, map_h, tiles_ptr, src, oct, 1,
                                        Slope{0, 1}, Slope{1, 1}, tx, ty)) {
                 return true;
             }

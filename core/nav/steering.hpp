@@ -62,18 +62,44 @@ public:
                          const std::vector<NavAgent>& agents,
                          std::vector<uint32_t>& out_agent_indices) const;
 
+    void query_neighbors_unsorted(aoa::math::Fixed32 cx,
+                                  aoa::math::Fixed32 cy,
+                                  aoa::math::Fixed32 search_radius,
+                                  std::vector<uint32_t>& out_agent_indices) const;
+
     aoa::math::Fixed32 max_agent_radius() const noexcept;
     uint16_t grid_w() const noexcept;
     uint16_t grid_h() const noexcept;
 
 private:
+    struct PackedAgent {
+        int32_t x_raw = 0;
+        int32_t y_raw = 0;
+        int32_t rad_raw = 0;
+        uint32_t entity_id = 0u;
+        uint32_t agent_idx = 0u;
+        NavLayer layer = NavLayer::Land;
+    };
+
     uint16_t map_w_ = 0;
     uint16_t map_h_ = 0;
     uint16_t grid_w_ = 0;
     uint16_t grid_h_ = 0;
     aoa::math::Fixed32 max_radius_;
-    std::vector<int32_t> cell_heads_;
-    std::vector<int32_t> next_in_cell_;
+    std::vector<uint32_t> cell_counts_;
+    std::vector<uint32_t> cell_starts_;
+    std::vector<uint32_t> cell_write_;
+    std::vector<uint32_t> agent_cell_;
+    std::vector<PackedAgent> cell_agents_;
+    std::vector<uint32_t> steer_scratch_;
+    friend struct SteeringDetail;
+    friend void compute_all_steering(const NavGrid& grid,
+                                     FlowFieldCache& flow_cache,
+                                     SpatialHashGrid& spatial_hash,
+                                     const std::vector<NavAgent>& agents,
+                                     std::vector<SteerOutput>& out_outputs,
+                                     uint32_t current_tick,
+                                     uint32_t tick_hz);
 };
 
 static constexpr uint32_t kDefaultTickHz = 16u;
